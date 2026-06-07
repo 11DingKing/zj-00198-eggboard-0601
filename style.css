@@ -1,0 +1,251 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+}
+
+.header-gradient {
+  background: linear-gradient(
+    135deg,
+    #7c2d12 0%,
+    #c2410c 30%,
+    #ea580c 60%,
+    #f59e0b 100%
+  );
+  box-shadow: 0 4px 20px rgba(234, 88, 12, 0.3);
+  border-bottom: 2px solid rgba(251, 191, 36, 0.3);
+}
+
+.panel {
+  background: linear-gradient(
+    180deg,
+    rgba(30, 41, 59, 0.9) 0%,
+    rgba(15, 23, 42, 0.95) 100%
+  );
+  border: 1px solid rgba(249, 115, 22, 0.2);
+  border-radius: 12px;
+  box-shadow:
+    0 0 30px rgba(234, 88, 12, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  position: relative;
+  overflow: hidden;
+}
+
+.panel::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #f97316, transparent);
+}
+
+.panel-title {
+  padding: 10px 16px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #fed7aa;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid rgba(249, 115, 22, 0.15);
+  background: linear-gradient(
+    90deg,
+    rgba(249, 115, 22, 0.1) 0%,
+    transparent 100%
+  );
+}
+
+.panel-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background: #f97316;
+  border-radius: 50%;
+  box-shadow: 0 0 10px #f97316;
+}
+
+.time-btn {
+  transition: all 0.3s ease;
+  color: #fdba74;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.time-btn:hover {
+  color: #fff;
+}
+
+.time-btn.active {
+  background: linear-gradient(135deg, #ea580c, #f97316);
+  color: #fff;
+  box-shadow: 0 2px 10px rgba(234, 88, 12, 0.4);
+}
+
+.warning-scroll {
+  height: 100%;
+  overflow: hidden;
+  position: relative;
+}
+
+.warning-scroll-inner {
+  animation: scrollUp 30s linear infinite;
+}
+
+.warning-scroll:hover .warning-scroll-inner {
+  animation-play-state: paused;
+}
+
+@keyframes scrollUp {
+  0% {
+    transform: translateY(0);
+  }
+  100% {
+    transform: translateY(-50%);
+  }
+}
+
+.warning-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  border-bottom: 1px solid rgba(249, 115, 22, 0.1);
+  transition: background 0.2s;
+}
+
+.warning-item:hover {
+  background: rgba(249, 115, 22, 0.08);
+}
+
+.warning-province {
+  font-weight: 600;
+  color: #fed7aa;
+  font-size: 14px;
+}
+
+.warning-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.warning-badge {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.badge-danger {
+  background: rgba(239, 68, 68, 0.2);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+}
+
+.badge-warning {
+  background: rgba(234, 179, 8, 0.2);
+  color: #fde047;
+  border: 1px solid rgba(234, 179, 8, 0.3);
+}
+
+.stat-card {
+  background: linear-gradient(
+    135deg,
+    rgba(249, 115, 22, 0.08) 0%,
+    rgba(234, 88, 12, 0.02) 100%
+  );
+  border: 1px solid rgba(249, 115, 22, 0.15);
+  border-radius: 8px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.stat-label {
+  font-size: 12px;
+  color: #a8a29e;
+  margin-bottom: 4px;
+}
+
+.stat-value {
+  font-size: 22px;
+  font-weight: 700;
+  color: #fbbf24;
+  font-family: "Courier New", monospace;
+}
+
+.stat-change {
+  font-size: 11px;
+  margin-top: 2px;
+}
+
+.stat-up {
+  color: #f87171;
+}
+
+.stat-down {
+  color: #4ade80;
+}
+
+.chart-highlight {
+  animation: fadeIn 0.5s ease;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+#province-modal.show {
+  display: flex !important;
+}
+
+.modal-stat-card {
+  background: linear-gradient(
+    135deg,
+    rgba(249, 115, 22, 0.1) 0%,
+    rgba(15, 23, 42, 0.6) 100%
+  );
+  border: 1px solid rgba(249, 115, 22, 0.2);
+  border-radius: 10px;
+  padding: 16px;
+  text-align: center;
+}
+
+.modal-stat-label {
+  font-size: 13px;
+  color: #a8a29e;
+  margin-bottom: 6px;
+}
+
+.modal-stat-value {
+  font-size: 26px;
+  font-weight: 700;
+  color: #fbbf24;
+  font-family: "Courier New", monospace;
+}
+
+.modal-stat-sub {
+  font-size: 12px;
+  color: #fdba74;
+  margin-top: 4px;
+}

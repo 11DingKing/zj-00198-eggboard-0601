@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>全国鸡蛋市场保供数据大屏</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="bg-gray-950 text-white overflow-hidden">
+    <div id="app" class="w-screen h-screen flex flex-col">
+        <header class="header-gradient px-8 py-4 flex items-center justify-between">
+            <div class="flex items-center gap-4">
+                <div class="text-4xl">🥚</div>
+                <div>
+                    <h1 class="text-3xl font-bold tracking-wider text-yellow-100 drop-shadow-lg">全国鸡蛋市场保供数据大屏</h1>
+                    <p class="text-orange-200 text-sm mt-1">实时监测 · 精准预警 · 保障供应</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-6">
+                <div class="flex items-center gap-2 bg-black/30 rounded-lg px-4 py-2">
+                    <span class="text-orange-200 text-sm">时间口径：</span>
+                    <button id="btn-month" class="time-btn active px-4 py-1 rounded-md text-sm font-medium">近一个月</button>
+                    <button id="btn-quarter" class="time-btn px-4 py-1 rounded-md text-sm font-medium">近一个季度</button>
+                </div>
+                <div class="text-right">
+                    <div id="current-time" class="text-yellow-100 text-lg font-mono"></div>
+                    <div class="text-orange-200 text-xs">数据更新时间</div>
+                </div>
+            </div>
+        </header>
+
+        <main class="flex-1 grid grid-cols-12 gap-3 p-3 overflow-hidden">
+            <div class="col-span-3 flex flex-col gap-3">
+                <div class="panel flex-1 flex flex-col">
+                    <div class="panel-title">
+                        <span class="panel-dot"></span>
+                        重点区域供需缺口
+                    </div>
+                    <div id="gauge-chart" class="flex-1"></div>
+                </div>
+                <div class="panel h-64 flex flex-col">
+                    <div class="panel-title">
+                        <span class="panel-dot"></span>
+                        价格预警列表
+                        <span class="text-xs text-orange-300 ml-2">连涨多周市场</span>
+                    </div>
+                    <div class="flex-1 overflow-hidden relative">
+                        <div id="warning-list" class="warning-scroll"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-span-6 flex flex-col gap-3">
+                <div class="panel flex-1 flex flex-col relative">
+                    <div class="panel-title">
+                        <span class="panel-dot"></span>
+                        <span id="center-title">全国鸡蛋平均价周度走势</span>
+                        <span class="ml-auto text-xs text-orange-300">
+                            <span id="auto-switch-indicator" class="inline-block w-2 h-2 rounded-full bg-green-400 mr-1 animate-pulse"></span>
+                            自动轮播中
+                        </span>
+                    </div>
+                    <div id="center-chart" class="flex-1"></div>
+                    <div id="center-chart-2" class="flex-1 absolute inset-0 pt-10 px-4 pb-4 hidden"></div>
+                </div>
+            </div>
+
+            <div class="col-span-3 flex flex-col gap-3">
+                <div class="panel flex-1 flex flex-col">
+                    <div class="panel-title">
+                        <span class="panel-dot"></span>
+                        各省蛋价排名
+                        <span class="text-xs text-orange-300 ml-2">点击省份下钻</span>
+                    </div>
+                    <div id="bar-chart" class="flex-1"></div>
+                </div>
+                <div class="panel h-64 flex flex-col">
+                    <div class="panel-title">
+                        <span class="panel-dot"></span>
+                        核心指标速览
+                    </div>
+                    <div id="stats-grid" class="flex-1 grid grid-cols-2 gap-2 p-3"></div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div id="province-modal" class="fixed inset-0 bg-black/70 hidden items-center justify-center z-50">
+        <div class="bg-gray-900 border border-orange-500/30 rounded-2xl p-6 w-[900px] max-w-[95vw] max-h-[85vh] overflow-auto">
+            <div class="flex items-center justify-between mb-4">
+                <h2 id="modal-title" class="text-2xl font-bold text-yellow-100"></h2>
+                <button id="close-modal" class="text-gray-400 hover:text-white text-3xl leading-none">&times;</button>
+            </div>
+            <div id="modal-chart" style="height: 400px;"></div>
+            <div id="modal-stats" class="grid grid-cols-4 gap-3 mt-4"></div>
+        </div>
+    </div>
+
+    <script src="data.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
