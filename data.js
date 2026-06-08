@@ -82,6 +82,17 @@ const EggData = (function () {
     });
   }
 
+  function generateProvinceStock(baseStock, weeks, rand) {
+    const stocks = [];
+    let current = baseStock;
+    for (let i = 0; i < weeks; i++) {
+      const change = (rand() - 0.3) * 0.08;
+      current = Math.max(0.5, Math.min(1.5, current + change));
+      stocks.push(parseFloat(current.toFixed(3)));
+    }
+    return stocks;
+  }
+
   function generateMockData() {
     const rand = seededRandom(Date.now() % 100000);
     const weeks13 = 13;
@@ -93,12 +104,22 @@ const EggData = (function () {
       const basePrice = 4.8 + rand() * 1.8;
       const prices13 = generateProvincePrice(basePrice, weeks13, rand);
       const lastYear13 = generateLastYearPrices(prices13, rand);
+      const baselineStock = 0.85 + rand() * 0.3;
+      const stock13 = generateProvinceStock(baselineStock, weeks13, rand);
+      const recovery13 = stock13.map(function (s) {
+        return parseFloat(Math.min(100, (s / baselineStock) * 100).toFixed(1));
+      });
       provinceData[prov] = {
         basePrice: parseFloat(basePrice.toFixed(2)),
         currentPrices: prices13,
         lastYearPrices: lastYear13,
         currentPricesMonth: prices13.slice(-4),
         lastYearPricesMonth: lastYear13.slice(-4),
+        baselineStock: parseFloat(baselineStock.toFixed(3)),
+        stock13: stock13,
+        stock4: stock13.slice(-4),
+        recovery13: recovery13,
+        recovery4: recovery13.slice(-4),
       };
     });
 
@@ -133,8 +154,21 @@ const EggData = (function () {
       eliminateData.push(parseFloat(elim.toFixed(2)));
     }
 
+    const nationalStock = PROVINCES.reduce(function (acc, prov) {
+      for (let i = 0; i < weeks13; i++) {
+        acc[i] = (acc[i] || 0) + provinceData[prov].stock13[i];
+      }
+      return acc;
+    }, []);
+    const nationalBaseline = PROVINCES.reduce(function (acc, prov) {
+      return acc + provinceData[prov].baselineStock;
+    }, 0);
+    const nationalRecovery13 = nationalStock.map(function (s) {
+      return parseFloat(Math.min(100, (s / nationalBaseline) * 100).toFixed(1));
+    });
+
     const regionGap = {};
-    KEY_REGIONS.forEach(function (region) {
+    PROVINCES.forEach(function (region) {
       const supply = 80 + rand() * 40;
       const demand = 75 + rand() * 45;
       regionGap[region] = {
@@ -154,12 +188,11 @@ const EggData = (function () {
         lastYear13: nationalLastYear,
         current4: nationalAvg.slice(-4),
         lastYear4: nationalLastYear.slice(-4),
-      },
-      chicken: {
-        labels13: labels13,
-        labels4: labels13.slice(-4),
-        stock13: stockData,
-        stock4: stockData.slice(-4),
+        stock13: nationalStock,
+        stock4: nationalStock.slice(-4),
+        recovery13: nationalRecovery13,
+        recovery4: nationalRecovery13.slice(-4),
+        baselineStock: parseFloat(nationalBaseline.toFixed(3)),
         supplement13: supplementData,
         supplement4: supplementData.slice(-4),
         eliminate13: eliminateData,
@@ -236,6 +269,104 @@ const EggData = (function () {
     });
   }
 
+  function getPriceData(data, province, period, weekIndex) {
+    const source = province ? data.provinceData[province] : data.national;
+    let current =
+      period === "month"
+        ? province
+          ? source.currentPricesMonth
+          : source.current4
+        : province
+          ? source.currentPrices
+          : source.current13;
+    let lastYear =
+      period === "month"
+        ? province
+          ? source.lastYearPricesMonth
+          : source.lastYear4
+        : province
+          ? source.lastYearPrices
+          : source.lastYear13;
+    if (typeof weekIndex === "number" && weekIndex >= 0) {
+      const end = weekIndex + 1;
+      current = current.slice(0, end);
+      lastYear = lastYear.slice(0, end);
+    }
+    return { current: current, lastYear: lastYear };
+  }
+
+  function getStockData(data, province, period, weekIndex) {
+    if (province) {
+      const prov = data.provinceData[province];
+      let stock = period === "month" ? prov.stock4 : prov.stock13;
+      let recovery = period === "month" ? prov.recovery4 : prov.recovery13;
+      if (typeof weekIndex === "number" && weekIndex >= 0) {
+        const end = weekIndex + 1;
+        stock = stock.slice(0, end);
+        recovery = recovery.slice(0, end);
+      }
+      return {
+        stock: stock,
+        recovery: recovery,
+        baseline: prov.baselineStock,
+      };
+    } else {
+      let stock =
+        period === "month" ? data.national.stock4 : data.national.stock13;
+      let recovery =
+        period === "month" ? data.national.recovery4 : data.national.recovery13;
+      let supplement =
+        period === "month"
+          ? data.national.supplement4
+          : data.national.supplement13;
+      let eliminate =
+        period === "month"
+          ? data.national.eliminate4
+          : data.national.eliminate13;
+      if (typeof weekIndex === "number" && weekIndex >= 0) {
+        const end = weekIndex + 1;
+        stock = stock.slice(0, end);
+        recovery = recovery.slice(0, end);
+        supplement = supplement.slice(0, end);
+        eliminate = eliminate.slice(0, end);
+      }
+      return {
+        stock: stock,
+        recovery: recovery,
+        baseline: data.national.baselineStock,
+        supplement: supplement,
+        eliminate: eliminate,
+      };
+    }
+  }
+
+  function getGapData(data, province) {
+    return data.regionGap[province] || data.regionGap["河北"];
+  }
+
+  function getLabels(data, period, weekIndex) {
+    let labels = period === "month" ? data.labels4 : data.labels13;
+    if (typeof weekIndex === "number" && weekIndex >= 0) {
+      labels = labels.slice(0, weekIndex + 1);
+    }
+    return labels;
+  }
+
+  function getRecoveryList(data, weekIndex) {
+    const useIndex =
+      typeof weekIndex === "number" && weekIndex >= 0
+        ? Math.min(weekIndex, data.labels13.length - 1)
+        : data.labels13.length - 1;
+    return PROVINCES.map(function (prov) {
+      return {
+        name: prov,
+        value: data.provinceData[prov].recovery13[useIndex] || 0,
+      };
+    }).sort(function (a, b) {
+      return b.value - a.value;
+    });
+  }
+
   return {
     PROVINCES: PROVINCES,
     KEY_REGIONS: KEY_REGIONS,
@@ -244,5 +375,10 @@ const EggData = (function () {
     resetData: resetData,
     generateMockData: generateMockData,
     getWarnings: getWarnings,
+    getPriceData: getPriceData,
+    getStockData: getStockData,
+    getGapData: getGapData,
+    getLabels: getLabels,
+    getRecoveryList: getRecoveryList,
   };
 })();
