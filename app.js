@@ -14,6 +14,8 @@ const App = (function () {
     modalChart;
   let autoSwitchTimer = null;
   let currentCenterView = 0;
+  let warningConfig = null;
+  let parsedSnapshotData = null;
 
   function resolveWeekIndex() {
     const maxIdx =
@@ -31,10 +33,13 @@ const App = (function () {
 
   function init() {
     data = EggData.loadData();
+    warningConfig = EggData.loadWarningConfig();
     initCharts();
     initTimelineTicks();
     renderAll();
     bindEvents();
+    bindConfigEvents();
+    bindSnapshotEvents();
     startAutoSwitch();
     updateTime();
     setInterval(updateTime, 1000);
@@ -151,12 +156,26 @@ const App = (function () {
       : "0.00";
 
     const areaName = selectedProvince ? selectedProvince : "全国";
-    document.getElementById("center-title").textContent =
+    const checkName = selectedProvince || "河北";
+    const areaWarning = EggData.checkProvinceWarning(
+      data,
+      checkName,
+      warningConfig,
+    );
+
+    const titleEl = document.getElementById("center-title");
+    const baseTitle =
       currentCenterView === 0
         ? areaName + "鸡蛋平均价周度走势"
         : currentCenterView === 1
           ? areaName + "蛋鸡存栏量与补栏淘汰对比"
           : areaName + "存栏恢复进度走势";
+
+    if (areaWarning && areaWarning.hasWarning) {
+      titleEl.innerHTML = `${baseTitle} <span class="text-red-400 text-sm ml-2 animate-pulse">⚠️ 预警中</span>`;
+    } else {
+      titleEl.textContent = baseTitle;
+    }
 
     const option = {
       backgroundColor: "transparent",
@@ -486,9 +505,11 @@ const App = (function () {
       .map((prov) => {
         const prices = data.provinceData[prov].currentPrices;
         const idx = Math.min(resolveWeekIndex(), prices.length - 1);
+        const warning = EggData.checkProvinceWarning(data, prov, warningConfig);
         return {
           name: prov,
           value: prices[idx],
+          warning: warning,
         };
       })
       .sort((a, b) => a.value - b.value);
@@ -501,8 +522,21 @@ const App = (function () {
         borderColor: "#f97316",
         textStyle: { color: "#fed7aa" },
         axisPointer: { type: "shadow" },
-        formatter: (params) =>
-          `${params[0].name}：<b>${params[0].value}</b> 元/斤`,
+        formatter: (params) => {
+          const d = provData.find((p) => p.name === params[0].name);
+          let html = `${params[0].name}：<b>${params[0].value}</b> 元/斤`;
+          if (d && d.warning && d.warning.hasWarning) {
+            html += `<div style="margin-top:4px;color:#f87171;font-weight:600;">`;
+            if (d.warning.isStreakUp)
+              html += `⚠️ 连涨${d.warning.streakWeeks}周 `;
+            if (d.warning.isStreakDown)
+              html += `⚠️ 连跌${d.warning.streakWeeks}周 `;
+            if (d.warning.isGapWarning)
+              html += `⚠️ 缺口率${d.warning.gapRate}%`;
+            html += `</div>`;
+          }
+          return html;
+        },
       },
       grid: {
         left: "3%",
@@ -523,11 +557,21 @@ const App = (function () {
         axisLine: { lineStyle: { color: "#f97316", opacity: 0.2 } },
         axisLabel: {
           color: (params) => {
-            return params === selectedProvince ? "#fbbf24" : "#fdba74";
+            const d = provData.find((p) => p.name === params);
+            if (params === selectedProvince) return "#fbbf24";
+            if (d && d.warning && d.warning.hasWarning) return "#f87171";
+            return "#fdba74";
           },
           fontSize: 11,
-          fontWeight: (params) =>
-            params === selectedProvince ? "bold" : "normal",
+          fontWeight: (params) => {
+            const d = provData.find((p) => p.name === params);
+            if (
+              params === selectedProvince ||
+              (d && d.warning && d.warning.hasWarning)
+            )
+              return "bold";
+            return "normal";
+          },
         },
         axisTick: { show: false },
       },
@@ -544,27 +588,35 @@ const App = (function () {
                       { offset: 0, color: "#fbbf24" },
                       { offset: 1, color: "#fef3c7" },
                     ])
-                  : new echarts.graphic.LinearGradient(0, 0, 1, 0, [
-                      {
-                        offset: 0,
-                        color:
-                          i < 5
-                            ? "#ef4444"
-                            : i >= provData.length - 5
-                              ? "#22c55e"
-                              : "#f97316",
-                      },
-                      {
-                        offset: 1,
-                        color:
-                          i < 5
-                            ? "#fca5a5"
-                            : i >= provData.length - 5
-                              ? "#86efac"
-                              : "#fdba74",
-                      },
-                    ]),
+                  : d.warning && d.warning.hasWarning
+                    ? new echarts.graphic.LinearGradient(0, 0, 1, 0, [
+                        { offset: 0, color: "#dc2626" },
+                        { offset: 1, color: "#fca5a5" },
+                      ])
+                    : new echarts.graphic.LinearGradient(0, 0, 1, 0, [
+                        {
+                          offset: 0,
+                          color:
+                            i < 5
+                              ? "#ef4444"
+                              : i >= provData.length - 5
+                                ? "#22c55e"
+                                : "#f97316",
+                        },
+                        {
+                          offset: 1,
+                          color:
+                            i < 5
+                              ? "#fca5a5"
+                              : i >= provData.length - 5
+                                ? "#86efac"
+                                : "#fdba74",
+                        },
+                      ]),
               borderRadius: [0, 4, 4, 0],
+              shadowBlur: d.warning && d.warning.hasWarning ? 15 : 0,
+              shadowColor:
+                d.warning && d.warning.hasWarning ? "#ef4444" : "transparent",
             },
           })),
           label: {
@@ -573,7 +625,13 @@ const App = (function () {
             color: "#fbbf24",
             fontSize: 10,
             fontWeight: "bold",
-            formatter: "{c}",
+            formatter: (params) => {
+              const d = provData.find((p) => p.name === params.name);
+              if (d && d.warning && d.warning.hasWarning) {
+                return `${params.value} ⚠️`;
+              }
+              return params.value;
+            },
           },
         },
       ],
@@ -598,14 +656,33 @@ const App = (function () {
       100,
       Math.max(0, (region.gap / region.supply) * 100 + 50),
     );
-    const currentKey = `${provName}|${region.gap}|${region.supply}`;
+    const warning = EggData.checkProvinceWarning(data, provName, warningConfig);
+    const currentKey = `${provName}|${region.gap}|${region.supply}|${warning ? warning.hasWarning : "no"}`;
     if (currentKey === lastGaugeKey) {
       return;
     }
     lastGaugeKey = currentKey;
 
+    const hasWarning = warning && warning.hasWarning;
+    const isGapWarning = warning && warning.isGapWarning;
+
     const option = {
       backgroundColor: "transparent",
+      graphic: hasWarning
+        ? [
+            {
+              type: "text",
+              left: "center",
+              top: 8,
+              style: {
+                text: "⚠️ 预警中",
+                fill: "#ef4444",
+                fontSize: 13,
+                fontWeight: "bold",
+              },
+            },
+          ]
+        : [],
       series: [
         {
           type: "gauge",
@@ -617,11 +694,17 @@ const App = (function () {
           radius: "85%",
           splitNumber: 10,
           itemStyle: {
-            color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
-              { offset: 0, color: "#22c55e" },
-              { offset: 0.5, color: "#fbbf24" },
-              { offset: 1, color: "#ef4444" },
-            ]),
+            color: isGapWarning
+              ? new echarts.graphic.LinearGradient(0, 0, 1, 0, [
+                  { offset: 0, color: "#dc2626" },
+                  { offset: 0.5, color: "#ef4444" },
+                  { offset: 1, color: "#b91c1c" },
+                ])
+              : new echarts.graphic.LinearGradient(0, 0, 1, 0, [
+                  { offset: 0, color: "#22c55e" },
+                  { offset: 0.5, color: "#fbbf24" },
+                  { offset: 1, color: "#ef4444" },
+                ]),
           },
           progress: {
             show: true,
@@ -631,7 +714,7 @@ const App = (function () {
             show: true,
             length: "60%",
             width: 5,
-            itemStyle: { color: "#f97316" },
+            itemStyle: { color: isGapWarning ? "#dc2626" : "#f97316" },
           },
           axisLine: {
             lineStyle: {
@@ -653,23 +736,29 @@ const App = (function () {
             show: true,
             size: 16,
             itemStyle: {
-              color: "#f97316",
+              color: isGapWarning ? "#dc2626" : "#f97316",
               borderColor: "#fff",
               borderWidth: 2,
+              shadowBlur: hasWarning ? 10 : 0,
+              shadowColor: hasWarning ? "#ef4444" : "transparent",
             },
           },
           title: {
             show: true,
             offsetCenter: [0, "20%"],
             fontSize: 12,
-            color: "#fdba74",
+            color: hasWarning ? "#fca5a5" : "#fdba74",
           },
           detail: {
             valueAnimation: false,
             fontSize: 20,
             fontWeight: "bold",
             offsetCenter: [0, "-5%"],
-            color: region.gap > 0 ? "#f87171" : "#4ade80",
+            color: isGapWarning
+              ? "#ef4444"
+              : region.gap > 0
+                ? "#f87171"
+                : "#4ade80",
             formatter: function () {
               return `${region.gap > 0 ? "缺口" : "盈余"} ${Math.abs(region.gap)}万吨`;
             },
@@ -687,7 +776,10 @@ const App = (function () {
     const list = EggData.getRecoveryList(
       data,
       currentWeekIndex < 0 ? undefined : resolveWeekIndex(),
-    );
+    ).map((d) => ({
+      ...d,
+      warning: EggData.checkProvinceWarning(data, d.name, warningConfig),
+    }));
 
     const option = {
       backgroundColor: "transparent",
@@ -697,7 +789,21 @@ const App = (function () {
         borderColor: "#8b5cf6",
         textStyle: { color: "#fed7aa" },
         axisPointer: { type: "shadow" },
-        formatter: (params) => `${params[0].name}：<b>${params[0].value}%</b>`,
+        formatter: (params) => {
+          const d = list.find((p) => p.name === params[0].name);
+          let html = `${params[0].name}：<b>${params[0].value}%</b>`;
+          if (d && d.warning && d.warning.hasWarning) {
+            html += `<div style="margin-top:4px;color:#f87171;font-weight:600;">`;
+            if (d.warning.isStreakUp)
+              html += `⚠️ 连涨${d.warning.streakWeeks}周 `;
+            if (d.warning.isStreakDown)
+              html += `⚠️ 连跌${d.warning.streakWeeks}周 `;
+            if (d.warning.isGapWarning)
+              html += `⚠️ 缺口率${d.warning.gapRate}%`;
+            html += `</div>`;
+          }
+          return html;
+        },
       },
       grid: {
         left: "3%",
@@ -719,11 +825,22 @@ const App = (function () {
         data: list.map((d) => d.name),
         axisLine: { lineStyle: { color: "#8b5cf6", opacity: 0.2 } },
         axisLabel: {
-          color: (params) =>
-            params === selectedProvince ? "#a78bfa" : "#fdba74",
+          color: (params) => {
+            const d = list.find((p) => p.name === params);
+            if (params === selectedProvince) return "#a78bfa";
+            if (d && d.warning && d.warning.hasWarning) return "#f87171";
+            return "#fdba74";
+          },
           fontSize: 10,
-          fontWeight: (params) =>
-            params === selectedProvince ? "bold" : "normal",
+          fontWeight: (params) => {
+            const d = list.find((p) => p.name === params);
+            if (
+              params === selectedProvince ||
+              (d && d.warning && d.warning.hasWarning)
+            )
+              return "bold";
+            return "normal";
+          },
         },
         axisTick: { show: false },
       },
@@ -740,40 +857,58 @@ const App = (function () {
                       { offset: 0, color: "#a78bfa" },
                       { offset: 1, color: "#ddd6fe" },
                     ])
-                  : new echarts.graphic.LinearGradient(0, 0, 1, 0, [
-                      {
-                        offset: 0,
-                        color:
-                          d.value >= 95
-                            ? "#22c55e"
-                            : d.value >= 80
-                              ? "#8b5cf6"
-                              : d.value >= 60
-                                ? "#f59e0b"
-                                : "#ef4444",
-                      },
-                      {
-                        offset: 1,
-                        color:
-                          d.value >= 95
-                            ? "#86efac"
-                            : d.value >= 80
-                              ? "#c4b5fd"
-                              : d.value >= 60
-                                ? "#fcd34d"
-                                : "#fca5a5",
-                      },
-                    ]),
+                  : d.warning && d.warning.hasWarning
+                    ? new echarts.graphic.LinearGradient(0, 0, 1, 0, [
+                        { offset: 0, color: "#dc2626" },
+                        { offset: 1, color: "#fca5a5" },
+                      ])
+                    : new echarts.graphic.LinearGradient(0, 0, 1, 0, [
+                        {
+                          offset: 0,
+                          color:
+                            d.value >= 95
+                              ? "#22c55e"
+                              : d.value >= 80
+                                ? "#8b5cf6"
+                                : d.value >= 60
+                                  ? "#f59e0b"
+                                  : "#ef4444",
+                        },
+                        {
+                          offset: 1,
+                          color:
+                            d.value >= 95
+                              ? "#86efac"
+                              : d.value >= 80
+                                ? "#c4b5fd"
+                                : d.value >= 60
+                                  ? "#fcd34d"
+                                  : "#fca5a5",
+                        },
+                      ]),
               borderRadius: [0, 4, 4, 0],
+              shadowBlur: d.warning && d.warning.hasWarning ? 12 : 0,
+              shadowColor:
+                d.warning && d.warning.hasWarning ? "#ef4444" : "transparent",
             },
           })),
           label: {
             show: true,
             position: "right",
-            color: "#a78bfa",
+            color: (params) => {
+              const d = list.find((p) => p.name === params.name);
+              if (d && d.warning && d.warning.hasWarning) return "#f87171";
+              return "#a78bfa";
+            },
             fontSize: 10,
             fontWeight: "bold",
-            formatter: "{c}%",
+            formatter: (params) => {
+              const d = list.find((p) => p.name === params.name);
+              if (d && d.warning && d.warning.hasWarning) {
+                return `${params.value}% ⚠️`;
+              }
+              return `${params.value}%`;
+            },
           },
           markLine: {
             silent: true,
@@ -796,24 +931,63 @@ const App = (function () {
   }
 
   function renderWarningList() {
-    const warnings = EggData.getWarnings(data);
+    const warnings = EggData.getWarnings(data, warningConfig);
     const listEl = document.getElementById("warning-list");
+
     const items = warnings
-      .map(
-        (w) => `
-            <div class="warning-item" data-province="${w.province}">
-                <div class="warning-province">${w.province}</div>
+      .map((w) => {
+        let badgeClass = "badge-warning";
+        let badgeText = "";
+        let warningType = "";
+
+        if (w.isStreakWarning) {
+          if (w.direction === "up") {
+            badgeClass = w.weeks >= 4 ? "badge-danger" : "badge-warning";
+            badgeText = `连涨${w.weeks}周`;
+            warningType = "price-up";
+          } else if (w.direction === "down") {
+            badgeClass = "badge-success";
+            badgeText = `连跌${w.weeks}周`;
+            warningType = "price-down";
+          }
+        } else if (w.isGapWarning) {
+          badgeClass = w.gapRate > 0 ? "badge-danger" : "badge-warning";
+          badgeText = `缺口${Math.abs(w.gapRate)}%`;
+          warningType = "gap";
+        }
+
+        const hasMultipleWarnings = w.isStreakWarning && w.isGapWarning;
+        const extraBadge = hasMultipleWarnings
+          ? `<span class="warning-badge ${w.gapRate > 0 ? "badge-danger" : "badge-warning"} ml-1">缺口${Math.abs(w.gapRate)}%</span>`
+          : "";
+
+        return `
+            <div class="warning-item ${w.isGapWarning ? "warning-item-gap" : ""}" data-province="${w.province}">
+                <div class="warning-province">
+                    ${w.province}
+                    ${hasMultipleWarnings ? '<span class="text-red-400 ml-1">⚠️×2</span>' : ""}
+                </div>
                 <div class="warning-info">
                     <span class="text-sm text-orange-200">${w.currentPrice}元/斤</span>
-                    <span class="warning-badge ${w.direction === "up" ? (w.weeks >= 4 ? "badge-danger" : "badge-warning") : "badge-success"}">
-                        ${w.direction === "up" ? "连涨" : "连跌"}${w.weeks}周
+                    <span class="warning-badge ${badgeClass}">
+                        ${badgeText}
                     </span>
+                    ${extraBadge}
                 </div>
             </div>
-        `,
-      )
+        `;
+      })
       .join("");
-    listEl.innerHTML = `<div class="warning-scroll-inner">${items}${items}</div>`;
+
+    if (warnings.length === 0) {
+      listEl.innerHTML = `
+        <div class="flex items-center justify-center h-full text-gray-500 text-sm">
+          <span class="mr-2">✅</span>当前无预警
+        </div>
+      `;
+    } else {
+      listEl.innerHTML = `<div class="warning-scroll-inner">${items}${items}</div>`;
+    }
 
     listEl.querySelectorAll(".warning-item").forEach(function (el) {
       el.addEventListener("click", function () {
@@ -1095,6 +1269,626 @@ const App = (function () {
       });
   }
 
+  function bindConfigEvents() {
+    document
+      .getElementById("btn-warning-config")
+      .addEventListener("click", openConfigModal);
+    document
+      .getElementById("close-config-modal")
+      .addEventListener("click", closeConfigModal);
+    document.getElementById("config-modal").addEventListener("click", (e) => {
+      if (e.target.id === "config-modal") closeConfigModal();
+    });
+
+    const upSlider = document.getElementById("config-up-weeks");
+    const downSlider = document.getElementById("config-down-weeks");
+    const gapSlider = document.getElementById("config-gap-rate");
+
+    upSlider.addEventListener("input", updateConfigUI);
+    downSlider.addEventListener("input", updateConfigUI);
+    gapSlider.addEventListener("input", updateConfigUI);
+
+    document
+      .getElementById("btn-config-reset")
+      .addEventListener("click", resetConfig);
+    document
+      .getElementById("btn-config-save")
+      .addEventListener("click", saveConfig);
+  }
+
+  function openConfigModal() {
+    if (!warningConfig) warningConfig = EggData.loadWarningConfig();
+
+    document.getElementById("config-up-weeks").value =
+      warningConfig.consecutiveUpWeeks;
+    document.getElementById("config-down-weeks").value =
+      warningConfig.consecutiveDownWeeks;
+    document.getElementById("config-gap-rate").value =
+      warningConfig.gapRateThreshold;
+    updateConfigUI();
+
+    document.getElementById("config-modal").classList.remove("hidden");
+    document.getElementById("config-modal").classList.add("flex");
+  }
+
+  function closeConfigModal() {
+    document.getElementById("config-modal").classList.add("hidden");
+    document.getElementById("config-modal").classList.remove("flex");
+  }
+
+  function updateConfigUI() {
+    const upWeeks = parseInt(document.getElementById("config-up-weeks").value);
+    const downWeeks = parseInt(
+      document.getElementById("config-down-weeks").value,
+    );
+    const gapRate = parseInt(document.getElementById("config-gap-rate").value);
+
+    document.getElementById("config-up-value").textContent = `${upWeeks} 周`;
+    document.getElementById("config-down-value").textContent =
+      `${downWeeks} 周`;
+    document.getElementById("config-gap-value").textContent = `${gapRate} %`;
+
+    document.getElementById("config-desc-up").innerHTML =
+      `• 连涨 <b class="text-yellow-100">${upWeeks}</b> 周以上触发价格预警`;
+    document.getElementById("config-desc-down").innerHTML =
+      `• 连跌 <b class="text-yellow-100">${downWeeks}</b> 周以上触发价格预警`;
+    document.getElementById("config-desc-gap").innerHTML =
+      `• 供需缺口率超过 <b class="text-yellow-100">±${gapRate}%</b> 触发供需预警`;
+  }
+
+  function resetConfig() {
+    const defaults = EggData.DEFAULT_WARNING_CONFIG;
+    document.getElementById("config-up-weeks").value =
+      defaults.consecutiveUpWeeks;
+    document.getElementById("config-down-weeks").value =
+      defaults.consecutiveDownWeeks;
+    document.getElementById("config-gap-rate").value =
+      defaults.gapRateThreshold;
+    updateConfigUI();
+    showToast("已恢复默认配置", "info");
+  }
+
+  function saveConfig() {
+    const upWeeks = parseInt(document.getElementById("config-up-weeks").value);
+    const downWeeks = parseInt(
+      document.getElementById("config-down-weeks").value,
+    );
+    const gapRate = parseInt(document.getElementById("config-gap-rate").value);
+
+    const newConfig = {
+      consecutiveUpWeeks: upWeeks,
+      consecutiveDownWeeks: downWeeks,
+      gapRateThreshold: gapRate,
+    };
+
+    const saved = EggData.saveWarningConfig(newConfig);
+    if (saved) {
+      warningConfig = saved;
+      lastGaugeKey = null;
+      renderAll();
+      closeConfigModal();
+      showToast("预警规则已更新，所有图表已重新计算", "success");
+    } else {
+      showToast("保存失败，请重试", "error");
+    }
+  }
+
+  function bindSnapshotEvents() {
+    document
+      .getElementById("btn-snapshot")
+      .addEventListener("click", openSnapshotSaveModal);
+    document
+      .getElementById("close-snapshot-save-modal")
+      .addEventListener("click", closeSnapshotSaveModal);
+    document
+      .getElementById("btn-snapshot-cancel")
+      .addEventListener("click", closeSnapshotSaveModal);
+    document
+      .getElementById("btn-snapshot-confirm")
+      .addEventListener("click", saveSnapshot);
+    document
+      .getElementById("snapshot-save-modal")
+      .addEventListener("click", (e) => {
+        if (e.target.id === "snapshot-save-modal") closeSnapshotSaveModal();
+      });
+
+    document
+      .getElementById("btn-snapshot-manage")
+      .addEventListener("click", openSnapshotManageModal);
+    document
+      .getElementById("close-snapshot-manage-modal")
+      .addEventListener("click", closeSnapshotManageModal);
+    document
+      .getElementById("btn-snapshot-manage-close")
+      .addEventListener("click", closeSnapshotManageModal);
+    document
+      .getElementById("snapshot-manage-modal")
+      .addEventListener("click", (e) => {
+        if (e.target.id === "snapshot-manage-modal") closeSnapshotManageModal();
+      });
+
+    document
+      .getElementById("btn-snapshot-import")
+      .addEventListener("click", openSnapshotImportModal);
+    document
+      .getElementById("close-snapshot-import-modal")
+      .addEventListener("click", closeSnapshotImportModal);
+    document
+      .getElementById("btn-snapshot-import-cancel")
+      .addEventListener("click", closeSnapshotImportModal);
+    document
+      .getElementById("btn-snapshot-import-parse")
+      .addEventListener("click", parseSnapshotShareCode);
+    document
+      .getElementById("btn-snapshot-import-confirm")
+      .addEventListener("click", applyParsedSnapshot);
+    document
+      .getElementById("snapshot-import-modal")
+      .addEventListener("click", (e) => {
+        if (e.target.id === "snapshot-import-modal") closeSnapshotImportModal();
+      });
+
+    document
+      .getElementById("close-share-code-modal")
+      .addEventListener("click", closeShareCodeModal);
+    document
+      .getElementById("btn-close-share-code")
+      .addEventListener("click", closeShareCodeModal);
+    document
+      .getElementById("btn-copy-share-code")
+      .addEventListener("click", copyShareCode);
+    document
+      .getElementById("share-code-modal")
+      .addEventListener("click", (e) => {
+        if (e.target.id === "share-code-modal") closeShareCodeModal();
+      });
+
+    document
+      .getElementById("btn-confirm-cancel")
+      .addEventListener("click", () => handleConfirm(false));
+    document
+      .getElementById("btn-confirm-ok")
+      .addEventListener("click", () => handleConfirm(true));
+  }
+
+  function openSnapshotSaveModal() {
+    const now = new Date();
+    const defaultName = `${selectedProvince || "全国"}_${currentPeriod === "month" ? "月" : "季"}度_${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
+    document.getElementById("snapshot-name").value = defaultName;
+    document.getElementById("snapshot-note").value = "";
+
+    document.getElementById("snapshot-save-modal").classList.remove("hidden");
+    document.getElementById("snapshot-save-modal").classList.add("flex");
+  }
+
+  function closeSnapshotSaveModal() {
+    document.getElementById("snapshot-save-modal").classList.add("hidden");
+    document.getElementById("snapshot-save-modal").classList.remove("flex");
+  }
+
+  function saveSnapshot() {
+    const name = document.getElementById("snapshot-name").value.trim();
+    const note = document.getElementById("snapshot-note").value.trim();
+
+    if (!name) {
+      showToast("请输入快照名称", "error");
+      return;
+    }
+
+    const priceData = EggData.getPriceData(
+      data,
+      selectedProvince,
+      currentPeriod,
+    );
+    const stockData = EggData.getStockData(
+      data,
+      selectedProvince,
+      currentPeriod,
+    );
+    const gapData = EggData.getGapData(data, selectedProvince || "河北");
+
+    const current = priceData.current;
+    const lastYear = priceData.lastYear;
+    const latest = current[current.length - 1];
+    const avg = (current.reduce((a, b) => a + b, 0) / current.length).toFixed(
+      2,
+    );
+    const max = Math.max(...current).toFixed(2);
+    const min = Math.min(...current).toFixed(2);
+    const mom =
+      current.length > 1
+        ? (
+            ((current[current.length - 1] - current[current.length - 2]) /
+              current[current.length - 2]) *
+            100
+          ).toFixed(2)
+        : "0.00";
+    const yoy =
+      lastYear.length > 0
+        ? (
+            ((current[current.length - 1] - lastYear[lastYear.length - 1]) /
+              lastYear[lastYear.length - 1]) *
+            100
+          ).toFixed(2)
+        : "0.00";
+
+    const stockVal = stockData.stock[stockData.stock.length - 1];
+
+    const snapshotData = {
+      name: name,
+      note: note,
+      viewState: {
+        selectedProvince: selectedProvince,
+        currentPeriod: currentPeriod,
+        currentWeekIndex: currentWeekIndex,
+        currentCenterView: currentCenterView,
+      },
+      warningConfig: { ...warningConfig },
+      keyMetrics: {
+        areaName: selectedProvince || "全国",
+        latestPrice: latest,
+        avgPrice: parseFloat(avg),
+        maxPrice: parseFloat(max),
+        minPrice: parseFloat(min),
+        mom: parseFloat(mom),
+        yoy: parseFloat(yoy),
+        stock: stockVal,
+        gap: gapData.gap,
+        gapRate: parseFloat(((gapData.gap / gapData.supply) * 100).toFixed(2)),
+      },
+      warnings: EggData.getWarnings(data, warningConfig).slice(0, 10),
+    };
+
+    const saved = EggData.saveSnapshot(snapshotData);
+    if (saved) {
+      closeSnapshotSaveModal();
+      showToast(`快照「${name}」保存成功`, "success");
+    } else {
+      showToast("保存失败，请重试", "error");
+    }
+  }
+
+  function openSnapshotManageModal() {
+    renderSnapshotList();
+    document.getElementById("snapshot-manage-modal").classList.remove("hidden");
+    document.getElementById("snapshot-manage-modal").classList.add("flex");
+  }
+
+  function closeSnapshotManageModal() {
+    document.getElementById("snapshot-manage-modal").classList.add("hidden");
+    document.getElementById("snapshot-manage-modal").classList.remove("flex");
+  }
+
+  function renderSnapshotList() {
+    const snapshots = EggData.loadSnapshots();
+    const listEl = document.getElementById("snapshot-list");
+
+    if (snapshots.length === 0) {
+      listEl.innerHTML = `
+        <div class="text-center text-gray-500 py-8">
+          暂无保存的快照，点击「保存快照」创建第一个
+        </div>
+      `;
+      return;
+    }
+
+    const html = snapshots
+      .map((s) => {
+        const date = new Date(s.createdAt);
+        const dateStr = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")} ${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+        const metrics = s.keyMetrics || {};
+
+        return `
+          <div class="snapshot-card" data-id="${s.id}">
+            <div class="flex items-start justify-between">
+              <div class="flex-1">
+                <div class="flex items-center gap-2 mb-1">
+                  <span class="text-lg">📸</span>
+                  <h3 class="text-yellow-100 font-bold text-base">${s.name}</h3>
+                  <span class="text-xs text-gray-500">${dateStr}</span>
+                </div>
+                ${s.note ? `<p class="text-sm text-orange-300/70 mb-2">${s.note}</p>` : ""}
+                <div class="flex flex-wrap gap-3 text-xs">
+                  <span class="px-2 py-1 bg-orange-500/10 rounded text-orange-300">
+                    ${metrics.areaName || "全国"} · ${s.viewState.currentPeriod === "month" ? "月度" : "季度"}
+                  </span>
+                  <span class="px-2 py-1 bg-yellow-500/10 rounded text-yellow-300">
+                    均价 ${metrics.latestPrice || "-"}元/斤
+                  </span>
+                  <span class="px-2 py-1 ${(metrics.mom || 0) >= 0 ? "bg-red-500/10 text-red-300" : "bg-green-500/10 text-green-300"} rounded">
+                    环比 ${metrics.mom || 0}%
+                  </span>
+                  <span class="px-2 py-1 bg-purple-500/10 rounded text-purple-300">
+                    预警 ${s.warnings ? s.warnings.length : 0}个
+                  </span>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 ml-4">
+                <button class="snapshot-btn snapshot-btn-share" data-id="${s.id}" title="生成分享码">
+                  🔗 分享
+                </button>
+                <button class="snapshot-btn snapshot-btn-apply" data-id="${s.id}" title="应用快照">
+                  ✨ 应用
+                </button>
+                <button class="snapshot-btn snapshot-btn-delete" data-id="${s.id}" title="删除快照">
+                  🗑️
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    listEl.innerHTML = html;
+
+    listEl.querySelectorAll(".snapshot-btn-apply").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.getAttribute("data-id");
+        applySnapshot(id);
+      });
+    });
+
+    listEl.querySelectorAll(".snapshot-btn-share").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.getAttribute("data-id");
+        shareSnapshot(id);
+      });
+    });
+
+    listEl.querySelectorAll(".snapshot-btn-delete").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.getAttribute("data-id");
+        deleteSnapshot(id);
+      });
+    });
+  }
+
+  function applySnapshot(snapshotId) {
+    const snapshots = EggData.loadSnapshots();
+    const snapshot = snapshots.find((s) => s.id === snapshotId);
+    if (!snapshot) {
+      showToast("快照不存在", "error");
+      return;
+    }
+
+    if (snapshot.viewState) {
+      selectedProvince = snapshot.viewState.selectedProvince;
+      currentPeriod = snapshot.viewState.currentPeriod;
+      currentWeekIndex = snapshot.viewState.currentWeekIndex;
+      currentCenterView = snapshot.viewState.currentCenterView || 0;
+    }
+
+    if (snapshot.warningConfig) {
+      warningConfig = EggData.saveWarningConfig(snapshot.warningConfig);
+    }
+
+    const max =
+      data[currentPeriod === "month" ? "labels4" : "labels13"].length - 1;
+    document.getElementById("timeline-slider").max = max;
+    if (currentWeekIndex > max || currentWeekIndex < 0) currentWeekIndex = max;
+
+    document
+      .getElementById("btn-month")
+      .classList.toggle("active", currentPeriod === "month");
+    document
+      .getElementById("btn-quarter")
+      .classList.toggle("active", currentPeriod === "quarter");
+
+    lastGaugeKey = null;
+    initTimelineTicks();
+    updateProvinceDisplay();
+    renderAll();
+    closeSnapshotManageModal();
+    showToast(`快照「${snapshot.name}」已应用`, "success");
+  }
+
+  function shareSnapshot(snapshotId) {
+    const snapshots = EggData.loadSnapshots();
+    const snapshot = snapshots.find((s) => s.id === snapshotId);
+    if (!snapshot) {
+      showToast("快照不存在", "error");
+      return;
+    }
+
+    const shareCode = EggData.exportSnapshotToShare(snapshot);
+    if (shareCode) {
+      navigator.clipboard
+        .writeText(shareCode)
+        .then(() => {
+          showToast("分享码已复制到剪贴板", "success");
+        })
+        .catch(() => {
+          showShareCodeModal(shareCode);
+        });
+    } else {
+      showToast("生成分享码失败", "error");
+    }
+  }
+
+  function showShareCodeModal(shareCode) {
+    document.getElementById("share-code-text").value = shareCode;
+    document.getElementById("share-code-modal").classList.remove("hidden");
+    document.getElementById("share-code-modal").classList.add("flex");
+  }
+
+  function closeShareCodeModal() {
+    document.getElementById("share-code-modal").classList.add("hidden");
+    document.getElementById("share-code-modal").classList.remove("flex");
+  }
+
+  function copyShareCode() {
+    const shareCode = document.getElementById("share-code-text").value;
+    navigator.clipboard
+      .writeText(shareCode)
+      .then(() => {
+        showToast("分享码已复制到剪贴板", "success");
+      })
+      .catch(() => {
+        showToast("复制失败，请手动复制", "error");
+      });
+  }
+
+  let confirmCallback = null;
+
+  function showConfirmModal(message, callback) {
+    document.getElementById("confirm-message").textContent = message;
+    confirmCallback = callback;
+    document.getElementById("confirm-modal").classList.remove("hidden");
+    document.getElementById("confirm-modal").classList.add("flex");
+  }
+
+  function handleConfirm(confirmed) {
+    document.getElementById("confirm-modal").classList.add("hidden");
+    document.getElementById("confirm-modal").classList.remove("flex");
+    if (confirmCallback) {
+      confirmCallback(confirmed);
+      confirmCallback = null;
+    }
+  }
+
+  function deleteSnapshot(snapshotId) {
+    showConfirmModal("确定要删除这个快照吗？此操作不可恢复。", (confirmed) => {
+      if (!confirmed) return;
+
+      const success = EggData.deleteSnapshot(snapshotId);
+      if (success) {
+        renderSnapshotList();
+        showToast("快照已删除", "success");
+      } else {
+        showToast("删除失败", "error");
+      }
+    });
+  }
+
+  function openSnapshotImportModal() {
+    document.getElementById("snapshot-import-code").value = "";
+    document.getElementById("snapshot-import-preview").classList.add("hidden");
+    document.getElementById("snapshot-import-error").classList.add("hidden");
+    document.getElementById("btn-snapshot-import-confirm").disabled = true;
+    parsedSnapshotData = null;
+
+    document.getElementById("snapshot-import-modal").classList.remove("hidden");
+    document.getElementById("snapshot-import-modal").classList.add("flex");
+  }
+
+  function closeSnapshotImportModal() {
+    document.getElementById("snapshot-import-modal").classList.add("hidden");
+    document.getElementById("snapshot-import-modal").classList.remove("flex");
+    parsedSnapshotData = null;
+  }
+
+  function parseSnapshotShareCode() {
+    const code = document.getElementById("snapshot-import-code").value.trim();
+    if (!code) {
+      showToast("请输入分享码", "error");
+      return;
+    }
+
+    const snapshot = EggData.importSnapshotFromShare(code);
+    if (!snapshot) {
+      document
+        .getElementById("snapshot-import-preview")
+        .classList.add("hidden");
+      document
+        .getElementById("snapshot-import-error")
+        .classList.remove("hidden");
+      document.getElementById("btn-snapshot-import-confirm").disabled = true;
+      parsedSnapshotData = null;
+      return;
+    }
+
+    parsedSnapshotData = snapshot;
+    document.getElementById("snapshot-import-error").classList.add("hidden");
+    document
+      .getElementById("snapshot-import-preview")
+      .classList.remove("hidden");
+
+    const date = new Date(snapshot.createdAt);
+    const dateStr = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    const metrics = snapshot.keyMetrics || {};
+    const view = snapshot.viewState || {};
+
+    document.getElementById("snapshot-import-preview-content").innerHTML = `
+      <div><b>快照名称：</b>${snapshot.name}</div>
+      ${snapshot.note ? `<div><b>备注：</b>${snapshot.note}</div>` : ""}
+      <div><b>创建时间：</b>${dateStr}</div>
+      <div><b>区域：</b>${view.selectedProvince || "全国"}</div>
+      <div><b>时间口径：</b>${view.currentPeriod === "month" ? "近一个月" : "近一个季度"}</div>
+      <div><b>均价：</b>${metrics.latestPrice || "-"} 元/斤</div>
+      <div><b>预警数量：</b>${snapshot.warnings ? snapshot.warnings.length : 0}个</div>
+    `;
+
+    document.getElementById("btn-snapshot-import-confirm").disabled = false;
+  }
+
+  function applyParsedSnapshot() {
+    if (!parsedSnapshotData) {
+      showToast("请先解析有效的分享码", "error");
+      return;
+    }
+
+    const saved = EggData.saveSnapshot(parsedSnapshotData);
+    if (!saved) {
+      showToast("保存快照失败", "error");
+      return;
+    }
+
+    if (parsedSnapshotData.viewState) {
+      selectedProvince = parsedSnapshotData.viewState.selectedProvince;
+      currentPeriod = parsedSnapshotData.viewState.currentPeriod;
+      currentWeekIndex = parsedSnapshotData.viewState.currentWeekIndex;
+      currentCenterView = parsedSnapshotData.viewState.currentCenterView || 0;
+    }
+
+    if (parsedSnapshotData.warningConfig) {
+      warningConfig = EggData.saveWarningConfig(
+        parsedSnapshotData.warningConfig,
+      );
+    }
+
+    const max =
+      data[currentPeriod === "month" ? "labels4" : "labels13"].length - 1;
+    document.getElementById("timeline-slider").max = max;
+    if (currentWeekIndex > max || currentWeekIndex < 0) currentWeekIndex = max;
+
+    document
+      .getElementById("btn-month")
+      .classList.toggle("active", currentPeriod === "month");
+    document
+      .getElementById("btn-quarter")
+      .classList.toggle("active", currentPeriod === "quarter");
+
+    lastGaugeKey = null;
+    initTimelineTicks();
+    updateProvinceDisplay();
+    renderAll();
+    closeSnapshotImportModal();
+    showToast(`快照「${parsedSnapshotData.name}」已应用`, "success");
+    parsedSnapshotData = null;
+  }
+
+  function showToast(message, type = "info") {
+    const toast = document.getElementById("toast");
+    const content = document.getElementById("toast-content");
+
+    const bgColors = {
+      success: "bg-green-600 text-white",
+      error: "bg-red-600 text-white",
+      info: "bg-blue-600 text-white",
+      warning: "bg-yellow-600 text-white",
+    };
+
+    content.className = `px-6 py-3 rounded-lg shadow-lg text-sm font-medium ${bgColors[type] || bgColors.info}`;
+    content.textContent = message;
+
+    toast.classList.remove("hidden");
+
+    setTimeout(() => {
+      toast.classList.add("hidden");
+    }, 3000);
+  }
+
   function showProvinceModal(province) {
     document.getElementById("modal-title").textContent =
       `${province} - 详细数据`;
@@ -1246,6 +2040,11 @@ const App = (function () {
     init: init,
     showProvinceModal: showProvinceModal,
     selectProvince: selectProvince,
+    openConfigModal: openConfigModal,
+    openSnapshotSaveModal: openSnapshotSaveModal,
+    openSnapshotManageModal: openSnapshotManageModal,
+    openSnapshotImportModal: openSnapshotImportModal,
+    getWarningConfig: () => warningConfig,
   };
 })();
 

@@ -57,6 +57,36 @@
               近一个季度
             </button>
           </div>
+          <div class="flex items-center gap-2">
+            <button
+              id="btn-warning-config"
+              class="header-btn flex items-center gap-2 bg-black/30 hover:bg-orange-600/40 rounded-lg px-3 py-2 text-sm text-orange-200 hover:text-white transition-all"
+            >
+              <span>⚙️</span>
+              <span>预警配置</span>
+            </button>
+            <button
+              id="btn-snapshot"
+              class="header-btn flex items-center gap-2 bg-black/30 hover:bg-green-600/40 rounded-lg px-3 py-2 text-sm text-orange-200 hover:text-white transition-all"
+            >
+              <span>📸</span>
+              <span>保存快照</span>
+            </button>
+            <button
+              id="btn-snapshot-manage"
+              class="header-btn flex items-center gap-2 bg-black/30 hover:bg-purple-600/40 rounded-lg px-3 py-2 text-sm text-orange-200 hover:text-white transition-all"
+            >
+              <span>📂</span>
+              <span>快照管理</span>
+            </button>
+            <button
+              id="btn-snapshot-import"
+              class="header-btn flex items-center gap-2 bg-black/30 hover:bg-blue-600/40 rounded-lg px-3 py-2 text-sm text-orange-200 hover:text-white transition-all"
+            >
+              <span>📥</span>
+              <span>导入快照</span>
+            </button>
+          </div>
           <div class="text-right">
             <div
               id="current-time"
@@ -211,6 +241,396 @@
         <div id="modal-chart" style="height: 400px"></div>
         <div id="modal-stats" class="grid grid-cols-4 gap-3 mt-4"></div>
       </div>
+    </div>
+
+    <div
+      id="config-modal"
+      class="fixed inset-0 bg-black/70 hidden items-center justify-center z-50"
+    >
+      <div
+        class="bg-gray-900 border border-orange-500/30 rounded-2xl p-6 w-[500px] max-w-[95vw]"
+      >
+        <div class="flex items-center justify-between mb-6">
+          <h2 class="text-2xl font-bold text-yellow-100">⚙️ 预警规则配置</h2>
+          <button
+            id="close-config-modal"
+            class="text-gray-400 hover:text-white text-3xl leading-none"
+          >
+            &times;
+          </button>
+        </div>
+
+        <div class="space-y-6">
+          <div class="config-item">
+            <div class="flex items-center justify-between mb-2">
+              <label class="text-orange-200 font-medium">连续上涨周数</label>
+              <span
+                id="config-up-value"
+                class="text-yellow-100 font-mono font-bold"
+                >3 周</span
+              >
+            </div>
+            <input
+              id="config-up-weeks"
+              type="range"
+              min="1"
+              max="13"
+              value="3"
+              class="config-slider"
+            />
+            <div class="flex justify-between text-xs text-gray-500 mt-1">
+              <span>1周</span>
+              <span>13周</span>
+            </div>
+          </div>
+
+          <div class="config-item">
+            <div class="flex items-center justify-between mb-2">
+              <label class="text-orange-200 font-medium">连续下跌周数</label>
+              <span
+                id="config-down-value"
+                class="text-yellow-100 font-mono font-bold"
+                >3 周</span
+              >
+            </div>
+            <input
+              id="config-down-weeks"
+              type="range"
+              min="1"
+              max="13"
+              value="3"
+              class="config-slider"
+            />
+            <div class="flex justify-between text-xs text-gray-500 mt-1">
+              <span>1周</span>
+              <span>13周</span>
+            </div>
+          </div>
+
+          <div class="config-item">
+            <div class="flex items-center justify-between mb-2">
+              <label class="text-orange-200 font-medium">供需缺口率阈值</label>
+              <span
+                id="config-gap-value"
+                class="text-yellow-100 font-mono font-bold"
+                >5 %</span
+              >
+            </div>
+            <input
+              id="config-gap-rate"
+              type="range"
+              min="1"
+              max="50"
+              value="5"
+              class="config-slider"
+            />
+            <div class="flex justify-between text-xs text-gray-500 mt-1">
+              <span>1%</span>
+              <span>50%</span>
+            </div>
+          </div>
+
+          <div
+            class="bg-orange-500/10 border border-orange-500/20 rounded-lg p-4"
+          >
+            <div class="text-sm text-orange-200 font-medium mb-2">
+              当前规则说明
+            </div>
+            <ul class="text-sm text-orange-300/80 space-y-1">
+              <li id="config-desc-up">
+                • 连涨 <b class="text-yellow-100">3</b> 周以上触发价格预警
+              </li>
+              <li id="config-desc-down">
+                • 连跌 <b class="text-yellow-100">3</b> 周以上触发价格预警
+              </li>
+              <li id="config-desc-gap">
+                • 供需缺口率超过 <b class="text-yellow-100">±5%</b> 触发供需预警
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3 mt-8">
+          <button
+            id="btn-config-reset"
+            class="flex-1 px-4 py-3 rounded-lg bg-gray-700 hover:bg-gray-600 text-gray-200 font-medium transition-all"
+          >
+            恢复默认
+          </button>
+          <button
+            id="btn-config-save"
+            class="flex-1 px-4 py-3 rounded-lg bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white font-medium transition-all shadow-lg shadow-orange-500/30"
+          >
+            保存并重算
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div
+      id="snapshot-save-modal"
+      class="fixed inset-0 bg-black/70 hidden items-center justify-center z-50"
+    >
+      <div
+        class="bg-gray-900 border border-green-500/30 rounded-2xl p-6 w-[500px] max-w-[95vw]"
+      >
+        <div class="flex items-center justify-between mb-6">
+          <h2 class="text-2xl font-bold text-yellow-100">📸 保存快照</h2>
+          <button
+            id="close-snapshot-save-modal"
+            class="text-gray-400 hover:text-white text-3xl leading-none"
+          >
+            &times;
+          </button>
+        </div>
+
+        <div class="space-y-4">
+          <div>
+            <label class="block text-orange-200 font-medium mb-2"
+              >快照名称</label
+            >
+            <input
+              id="snapshot-name"
+              type="text"
+              placeholder="例如：2024年Q3蛋价高点分析"
+              class="w-full bg-black/40 border border-orange-500/30 rounded-lg px-4 py-3 text-orange-100 placeholder-gray-500 focus:outline-none focus:border-orange-500"
+            />
+          </div>
+
+          <div>
+            <label class="block text-orange-200 font-medium mb-2"
+              >备注说明（可选）</label
+            >
+            <textarea
+              id="snapshot-note"
+              rows="3"
+              placeholder="记录当前视图的关键信息，便于后续查看..."
+              class="w-full bg-black/40 border border-orange-500/30 rounded-lg px-4 py-3 text-orange-100 placeholder-gray-500 focus:outline-none focus:border-orange-500 resize-none"
+            ></textarea>
+          </div>
+
+          <div
+            class="bg-green-500/10 border border-green-500/20 rounded-lg p-4"
+          >
+            <div class="text-sm text-green-200 font-medium mb-2">
+              📋 快照将包含以下内容
+            </div>
+            <ul class="text-sm text-green-300/80 space-y-1">
+              <li>• 当前选择的区域（全国/省份）</li>
+              <li>• 时间口径（近一个月/季度）</li>
+              <li>• 当前时间轴位置</li>
+              <li>• 预警规则配置</li>
+              <li>• 核心指标数值</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3 mt-6">
+          <button
+            id="btn-snapshot-cancel"
+            class="flex-1 px-4 py-3 rounded-lg bg-gray-700 hover:bg-gray-600 text-gray-200 font-medium transition-all"
+          >
+            取消
+          </button>
+          <button
+            id="btn-snapshot-confirm"
+            class="flex-1 px-4 py-3 rounded-lg bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white font-medium transition-all shadow-lg shadow-green-500/30"
+          >
+            确认保存
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div
+      id="snapshot-manage-modal"
+      class="fixed inset-0 bg-black/70 hidden items-center justify-center z-50"
+    >
+      <div
+        class="bg-gray-900 border border-purple-500/30 rounded-2xl p-6 w-[700px] max-w-[95vw] max-h-[85vh] overflow-hidden flex flex-col"
+      >
+        <div class="flex items-center justify-between mb-6 flex-shrink-0">
+          <h2 class="text-2xl font-bold text-yellow-100">📂 快照管理</h2>
+          <button
+            id="close-snapshot-manage-modal"
+            class="text-gray-400 hover:text-white text-3xl leading-none"
+          >
+            &times;
+          </button>
+        </div>
+
+        <div id="snapshot-list" class="flex-1 overflow-y-auto space-y-3 pr-2">
+          <div class="text-center text-gray-500 py-8">暂无保存的快照</div>
+        </div>
+
+        <div
+          class="flex justify-end gap-3 mt-6 pt-4 border-t border-gray-700/50 flex-shrink-0"
+        >
+          <button
+            id="btn-snapshot-manage-close"
+            class="px-6 py-2 rounded-lg bg-gray-700 hover:bg-gray-600 text-gray-200 font-medium transition-all"
+          >
+            关闭
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div
+      id="snapshot-import-modal"
+      class="fixed inset-0 bg-black/70 hidden items-center justify-center z-50"
+    >
+      <div
+        class="bg-gray-900 border border-blue-500/30 rounded-2xl p-6 w-[550px] max-w-[95vw]"
+      >
+        <div class="flex items-center justify-between mb-6">
+          <h2 class="text-2xl font-bold text-yellow-100">📥 导入快照</h2>
+          <button
+            id="close-snapshot-import-modal"
+            class="text-gray-400 hover:text-white text-3xl leading-none"
+          >
+            &times;
+          </button>
+        </div>
+
+        <div class="space-y-4">
+          <div>
+            <label class="block text-orange-200 font-medium mb-2"
+              >粘贴分享码</label
+            >
+            <textarea
+              id="snapshot-import-code"
+              rows="5"
+              placeholder="在此粘贴快照分享码..."
+              class="w-full bg-black/40 border border-orange-500/30 rounded-lg px-4 py-3 text-orange-100 placeholder-gray-500 focus:outline-none focus:border-orange-500 resize-none font-mono text-sm"
+            ></textarea>
+          </div>
+
+          <div
+            id="snapshot-import-preview"
+            class="hidden bg-blue-500/10 border border-blue-500/20 rounded-lg p-4"
+          >
+            <div class="text-sm text-blue-200 font-medium mb-2">
+              📋 快照信息预览
+            </div>
+            <div
+              id="snapshot-import-preview-content"
+              class="text-sm text-blue-300/80 space-y-1"
+            ></div>
+          </div>
+
+          <div
+            id="snapshot-import-error"
+            class="hidden bg-red-500/10 border border-red-500/20 rounded-lg p-4 text-sm text-red-300"
+          >
+            分享码无效，请检查后重试
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3 mt-6">
+          <button
+            id="btn-snapshot-import-cancel"
+            class="flex-1 px-4 py-3 rounded-lg bg-gray-700 hover:bg-gray-600 text-gray-200 font-medium transition-all"
+          >
+            取消
+          </button>
+          <button
+            id="btn-snapshot-import-parse"
+            class="px-4 py-3 rounded-lg bg-gray-600 hover:bg-gray-500 text-gray-200 font-medium transition-all"
+          >
+            解析分享码
+          </button>
+          <button
+            id="btn-snapshot-import-confirm"
+            class="flex-1 px-4 py-3 rounded-lg bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white font-medium transition-all shadow-lg shadow-blue-500/30 disabled:opacity-50 disabled:cursor-not-allowed"
+            disabled
+          >
+            应用快照
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div
+      id="share-code-modal"
+      class="fixed inset-0 bg-black/70 hidden items-center justify-center z-50"
+    >
+      <div
+        class="bg-gray-900 border border-blue-500/30 rounded-2xl p-6 w-[500px] max-w-[95vw]"
+      >
+        <div class="flex items-center justify-between mb-6">
+          <h2 class="text-2xl font-bold text-blue-100">🔗 快照分享码</h2>
+          <button
+            id="close-share-code-modal"
+            class="text-gray-400 hover:text-white text-3xl leading-none"
+          >
+            &times;
+          </button>
+        </div>
+
+        <div class="space-y-4">
+          <div class="text-sm text-blue-200/80">
+            请复制下方分享码发送给好友，好友可通过「导入快照」功能还原此视图：
+          </div>
+          <textarea
+            id="share-code-text"
+            rows="8"
+            readonly
+            class="w-full bg-black/40 border border-blue-500/30 rounded-lg px-4 py-3 text-blue-100 font-mono text-xs focus:outline-none resize-none"
+          ></textarea>
+        </div>
+
+        <div class="flex items-center gap-3 mt-6">
+          <button
+            id="btn-copy-share-code"
+            class="flex-1 px-4 py-3 rounded-lg bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white font-medium transition-all shadow-lg shadow-blue-500/30"
+          >
+            📋 复制分享码
+          </button>
+          <button
+            id="btn-close-share-code"
+            class="flex-1 px-4 py-3 rounded-lg bg-gray-700 hover:bg-gray-600 text-gray-200 font-medium transition-all"
+          >
+            关闭
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div
+      id="confirm-modal"
+      class="fixed inset-0 bg-black/70 hidden items-center justify-center z-50"
+    >
+      <div
+        class="bg-gray-900 border border-red-500/30 rounded-2xl p-6 w-[400px] max-w-[95vw]"
+      >
+        <h2 class="text-xl font-bold text-red-100 mb-4">⚠️ 确认操作</h2>
+        <div id="confirm-message" class="text-gray-300 mb-6"></div>
+        <div class="flex items-center gap-3">
+          <button
+            id="btn-confirm-cancel"
+            class="flex-1 px-4 py-3 rounded-lg bg-gray-700 hover:bg-gray-600 text-gray-200 font-medium transition-all"
+          >
+            取消
+          </button>
+          <button
+            id="btn-confirm-ok"
+            class="flex-1 px-4 py-3 rounded-lg bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white font-medium transition-all shadow-lg shadow-red-500/30"
+          >
+            确认
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div
+      id="toast"
+      class="fixed top-24 left-1/2 -translate-x-1/2 z-[100] hidden"
+    >
+      <div
+        id="toast-content"
+        class="px-6 py-3 rounded-lg shadow-lg text-sm font-medium"
+      ></div>
     </div>
 
     <script src="data.js"></script>

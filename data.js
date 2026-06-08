@@ -1,5 +1,7 @@
 const EggData = (function () {
   const STORAGE_KEY = "egg_market_data_v1";
+  const CONFIG_STORAGE_KEY = "egg_warning_config_v1";
+  const SNAPSHOT_STORAGE_KEY = "egg_snapshots_v1";
   const PROVINCES = [
     "北京",
     "天津",
@@ -374,6 +376,202 @@ const EggData = (function () {
     });
   }
 
+  const DEFAULT_WARNING_CONFIG = {
+    consecutiveUpWeeks: 3,
+    consecutiveDownWeeks: 3,
+    gapRateThreshold: 5,
+  };
+
+  function loadWarningConfig() {
+    try {
+      const raw = localStorage.getItem(CONFIG_STORAGE_KEY);
+      if (raw) {
+        const config = JSON.parse(raw);
+        return { ...DEFAULT_WARNING_CONFIG, ...config };
+      }
+    } catch (e) {
+      console.warn("Failed to load warning config from localStorage", e);
+    }
+    return { ...DEFAULT_WARNING_CONFIG };
+  }
+
+  function saveWarningConfig(config) {
+    try {
+      const merged = { ...DEFAULT_WARNING_CONFIG, ...config };
+      localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(merged));
+      return merged;
+    } catch (e) {
+      console.warn("Failed to save warning config to localStorage", e);
+      return null;
+    }
+  }
+
+  function resetWarningConfig() {
+    localStorage.removeItem(CONFIG_STORAGE_KEY);
+    return { ...DEFAULT_WARNING_CONFIG };
+  }
+
+  function getWarnings(data, config) {
+    const warningConfig = config || loadWarningConfig();
+    const warnings = [];
+    Object.keys(data.provinceData).forEach(function (prov) {
+      const prices = data.provinceData[prov].currentPrices;
+      let consecutiveUp = 0;
+      let consecutiveDown = 0;
+      for (let i = prices.length - 1; i >= 1; i--) {
+        if (prices[i] > prices[i - 1]) {
+          if (consecutiveDown > 0) break;
+          consecutiveUp++;
+        } else if (prices[i] < prices[i - 1]) {
+          if (consecutiveUp > 0) break;
+          consecutiveDown++;
+        } else {
+          break;
+        }
+      }
+      const streak =
+        consecutiveUp >= warningConfig.consecutiveUpWeeks
+          ? { weeks: consecutiveUp, direction: "up" }
+          : consecutiveDown >= warningConfig.consecutiveDownWeeks
+            ? { weeks: consecutiveDown, direction: "down" }
+            : null;
+
+      const gapData = data.regionGap[prov];
+      const gapRate = gapData
+        ? parseFloat(((gapData.gap / gapData.supply) * 100).toFixed(2))
+        : 0;
+      const isGapWarning = Math.abs(gapRate) >= warningConfig.gapRateThreshold;
+
+      if (streak || isGapWarning) {
+        warnings.push({
+          province: prov,
+          weeks: streak ? streak.weeks : 0,
+          direction: streak
+            ? streak.direction
+            : gapRate > 0
+              ? "gap-up"
+              : "gap-down",
+          currentPrice: prices[prices.length - 1],
+          change: parseFloat(
+            (
+              ((prices[prices.length - 1] - prices[prices.length - 2]) /
+                prices[prices.length - 2]) *
+              100
+            ).toFixed(2),
+          ),
+          gapRate: gapRate,
+          isGapWarning: isGapWarning,
+          isStreakWarning: !!streak,
+        });
+      }
+    });
+    return warnings.sort(function (a, b) {
+      return b.weeks - a.weeks || Math.abs(b.gapRate) - Math.abs(a.gapRate);
+    });
+  }
+
+  function checkProvinceWarning(data, province, config) {
+    const warningConfig = config || loadWarningConfig();
+    const provData = data.provinceData[province];
+    if (!provData) return null;
+
+    const prices = provData.currentPrices;
+    let consecutiveUp = 0;
+    let consecutiveDown = 0;
+    for (let i = prices.length - 1; i >= 1; i--) {
+      if (prices[i] > prices[i - 1]) {
+        if (consecutiveDown > 0) break;
+        consecutiveUp++;
+      } else if (prices[i] < prices[i - 1]) {
+        if (consecutiveUp > 0) break;
+        consecutiveDown++;
+      } else {
+        break;
+      }
+    }
+
+    const gapData = data.regionGap[province];
+    const gapRate = gapData
+      ? parseFloat(((gapData.gap / gapData.supply) * 100).toFixed(2))
+      : 0;
+
+    return {
+      isStreakUp: consecutiveUp >= warningConfig.consecutiveUpWeeks,
+      isStreakDown: consecutiveDown >= warningConfig.consecutiveDownWeeks,
+      streakWeeks: Math.max(consecutiveUp, consecutiveDown),
+      isGapWarning: Math.abs(gapRate) >= warningConfig.gapRateThreshold,
+      gapRate: gapRate,
+      hasWarning:
+        consecutiveUp >= warningConfig.consecutiveUpWeeks ||
+        consecutiveDown >= warningConfig.consecutiveDownWeeks ||
+        Math.abs(gapRate) >= warningConfig.gapRateThreshold,
+    };
+  }
+
+  function saveSnapshot(snapshot) {
+    try {
+      const snapshots = loadSnapshots();
+      const newSnapshot = {
+        id: "snap_" + Date.now(),
+        createdAt: Date.now(),
+        ...snapshot,
+      };
+      snapshots.unshift(newSnapshot);
+      const toSave = snapshots.slice(0, 20);
+      localStorage.setItem(SNAPSHOT_STORAGE_KEY, JSON.stringify(toSave));
+      return newSnapshot;
+    } catch (e) {
+      console.warn("Failed to save snapshot", e);
+      return null;
+    }
+  }
+
+  function loadSnapshots() {
+    try {
+      const raw = localStorage.getItem(SNAPSHOT_STORAGE_KEY);
+      if (raw) {
+        return JSON.parse(raw);
+      }
+    } catch (e) {
+      console.warn("Failed to load snapshots", e);
+    }
+    return [];
+  }
+
+  function deleteSnapshot(snapshotId) {
+    try {
+      const snapshots = loadSnapshots();
+      const filtered = snapshots.filter((s) => s.id !== snapshotId);
+      localStorage.setItem(SNAPSHOT_STORAGE_KEY, JSON.stringify(filtered));
+      return true;
+    } catch (e) {
+      console.warn("Failed to delete snapshot", e);
+      return false;
+    }
+  }
+
+  function exportSnapshotToShare(snapshot) {
+    try {
+      const dataStr = JSON.stringify(snapshot);
+      const encoded = btoa(encodeURIComponent(dataStr));
+      return encoded;
+    } catch (e) {
+      console.warn("Failed to export snapshot", e);
+      return null;
+    }
+  }
+
+  function importSnapshotFromShare(encodedStr) {
+    try {
+      const dataStr = decodeURIComponent(atob(encodedStr));
+      const snapshot = JSON.parse(dataStr);
+      return snapshot;
+    } catch (e) {
+      console.warn("Failed to import snapshot", e);
+      return null;
+    }
+  }
+
   return {
     PROVINCES: PROVINCES,
     KEY_REGIONS: KEY_REGIONS,
@@ -387,5 +585,15 @@ const EggData = (function () {
     getGapData: getGapData,
     getLabels: getLabels,
     getRecoveryList: getRecoveryList,
+    loadWarningConfig: loadWarningConfig,
+    saveWarningConfig: saveWarningConfig,
+    resetWarningConfig: resetWarningConfig,
+    checkProvinceWarning: checkProvinceWarning,
+    saveSnapshot: saveSnapshot,
+    loadSnapshots: loadSnapshots,
+    deleteSnapshot: deleteSnapshot,
+    exportSnapshotToShare: exportSnapshotToShare,
+    importSnapshotFromShare: importSnapshotFromShare,
+    DEFAULT_WARNING_CONFIG: DEFAULT_WARNING_CONFIG,
   };
 })();
