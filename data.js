@@ -237,22 +237,29 @@ const EggData = (function () {
     Object.keys(data.provinceData).forEach(function (prov) {
       const prices = data.provinceData[prov].currentPrices;
       let consecutiveUp = 0;
-      let maxConsecutive = 0;
-      for (let i = 1; i < prices.length; i++) {
+      let consecutiveDown = 0;
+      for (let i = prices.length - 1; i >= 1; i--) {
         if (prices[i] > prices[i - 1]) {
+          if (consecutiveDown > 0) break;
           consecutiveUp++;
-          maxConsecutive = Math.max(maxConsecutive, consecutiveUp);
+        } else if (prices[i] < prices[i - 1]) {
+          if (consecutiveUp > 0) break;
+          consecutiveDown++;
         } else {
-          consecutiveUp = 0;
+          break;
         }
       }
-      const recentUp = prices.slice(-3).filter(function (p, i, arr) {
-        return i > 0 && p > arr[i - 1];
-      }).length;
-      if (maxConsecutive >= 3 || recentUp >= 2) {
+      const streak =
+        consecutiveUp >= 3
+          ? { weeks: consecutiveUp, direction: "up" }
+          : consecutiveDown >= 3
+            ? { weeks: consecutiveDown, direction: "down" }
+            : null;
+      if (streak) {
         warnings.push({
           province: prov,
-          weeks: Math.max(maxConsecutive, recentUp + 1),
+          weeks: streak.weeks,
+          direction: streak.direction,
           currentPrice: prices[prices.length - 1],
           change: parseFloat(
             (

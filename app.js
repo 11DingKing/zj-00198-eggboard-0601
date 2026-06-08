@@ -5,17 +5,28 @@ const App = (function () {
   let currentWeekIndex = -1;
   let isPlaying = false;
   let playTimer = null;
-  let centerChart, centerChart2, centerChart3, barChart, gaugeChart, recoveryChart, modalChart;
+  let centerChart,
+    centerChart2,
+    centerChart3,
+    barChart,
+    gaugeChart,
+    recoveryChart,
+    modalChart;
   let autoSwitchTimer = null;
   let currentCenterView = 0;
 
   function resolveWeekIndex() {
-    const maxIdx = (currentPeriod === "month" ? data.labels4 : data.labels13).length - 1;
+    const maxIdx =
+      (currentPeriod === "month" ? data.labels4 : data.labels13).length - 1;
     return currentWeekIndex < 0 ? maxIdx : Math.min(currentWeekIndex, maxIdx);
   }
 
   function getLabels() {
-    return EggData.getLabels(data, currentPeriod, currentWeekIndex < 0 ? undefined : resolveWeekIndex());
+    return EggData.getLabels(
+      data,
+      currentPeriod,
+      currentWeekIndex < 0 ? undefined : resolveWeekIndex(),
+    );
   }
 
   function init() {
@@ -77,8 +88,11 @@ const App = (function () {
   }
 
   function updateProvinceDisplay() {
-    document.getElementById("selected-province-name").textContent = selectedProvince || "全国";
-    document.getElementById("btn-reset-province").classList.toggle("hidden", !selectedProvince);
+    document.getElementById("selected-province-name").textContent =
+      selectedProvince || "全国";
+    document
+      .getElementById("btn-reset-province")
+      .classList.toggle("hidden", !selectedProvince);
     document.getElementById("gauge-title").textContent =
       (selectedProvince || "河北") + "供需缺口";
   }
@@ -90,7 +104,13 @@ const App = (function () {
     const fullLabels = currentPeriod === "month" ? data.labels4 : data.labels13;
     const showIdx = Math.min(idx, fullLabels.length - 1);
     document.getElementById("timeline-label").textContent =
-      "当前：" + fullLabels[showIdx] + "  (第 " + (showIdx + 1) + "/" + fullLabels.length + " 周)";
+      "当前：" +
+      fullLabels[showIdx] +
+      "  (第 " +
+      (showIdx + 1) +
+      "/" +
+      fullLabels.length +
+      " 周)";
     document.getElementById("timeline-progress").style.width =
       ((idx / max) * 100).toFixed(1) + "%";
     document.querySelectorAll(".timeline-tick").forEach(function (el) {
@@ -117,7 +137,7 @@ const App = (function () {
       data,
       selectedProvince,
       currentPeriod,
-      currentWeekIndex < 0 ? undefined : resolveWeekIndex()
+      currentWeekIndex < 0 ? undefined : resolveWeekIndex(),
     );
     const current = priceData.current;
     const lastYear = priceData.lastYear;
@@ -126,13 +146,17 @@ const App = (function () {
     const prev = current.length > 1 ? current[current.length - 2] : latest;
     const prevYear = lastYear[lastYear.length - 1];
     const mom = prev ? (((latest - prev) / prev) * 100).toFixed(2) : "0.00";
-    const yoy = prevYear ? (((latest - prevYear) / prevYear) * 100).toFixed(2) : "0.00";
+    const yoy = prevYear
+      ? (((latest - prevYear) / prevYear) * 100).toFixed(2)
+      : "0.00";
 
     const areaName = selectedProvince ? selectedProvince : "全国";
     document.getElementById("center-title").textContent =
-      currentCenterView === 0 ? areaName + "鸡蛋平均价周度走势" :
-      currentCenterView === 1 ? areaName + "蛋鸡存栏量与补栏淘汰对比" :
-      areaName + "存栏恢复进度走势";
+      currentCenterView === 0
+        ? areaName + "鸡蛋平均价周度走势"
+        : currentCenterView === 1
+          ? areaName + "蛋鸡存栏量与补栏淘汰对比"
+          : areaName + "存栏恢复进度走势";
 
     const option = {
       backgroundColor: "transparent",
@@ -193,15 +217,26 @@ const App = (function () {
             ]),
           },
           data: current,
-          markPoint: current.length >= 4 ? {
-            symbol: "pin",
-            symbolSize: 50,
-            label: { color: "#fff", fontSize: 11, fontWeight: "bold" },
-            data: [
-              { type: "max", name: "最高", itemStyle: { color: "#ef4444" } },
-              { type: "min", name: "最低", itemStyle: { color: "#22c55e" } },
-            ],
-          } : undefined,
+          markPoint:
+            current.length >= 4
+              ? {
+                  symbol: "pin",
+                  symbolSize: 50,
+                  label: { color: "#fff", fontSize: 11, fontWeight: "bold" },
+                  data: [
+                    {
+                      type: "max",
+                      name: "最高",
+                      itemStyle: { color: "#ef4444" },
+                    },
+                    {
+                      type: "min",
+                      name: "最低",
+                      itemStyle: { color: "#22c55e" },
+                    },
+                  ],
+                }
+              : undefined,
         },
         {
           name: "去年同期",
@@ -246,7 +281,7 @@ const App = (function () {
       data,
       selectedProvince,
       currentPeriod,
-      currentWeekIndex < 0 ? undefined : resolveWeekIndex()
+      currentWeekIndex < 0 ? undefined : resolveWeekIndex(),
     );
 
     const supplement = stockData.supplement || [];
@@ -296,9 +331,8 @@ const App = (function () {
       });
     }
 
-    const legendData = supplement.length > 0
-      ? ["补栏量", "淘汰量", "存栏量"]
-      : ["存栏量"];
+    const legendData =
+      supplement.length > 0 ? ["补栏量", "淘汰量", "存栏量"] : ["存栏量"];
 
     const option = {
       backgroundColor: "transparent",
@@ -328,31 +362,34 @@ const App = (function () {
         axisLine: { lineStyle: { color: "#f97316", opacity: 0.3 } },
         axisLabel: { color: "#fdba74", fontSize: 11 },
       },
-      yAxis: supplement.length > 0 ? [
-        {
-          type: "value",
-          name: selectedProvince ? "存栏(亿只)" : "补栏/淘汰(亿只)",
-          nameTextStyle: { color: "#a8a29e" },
-          axisLine: { show: false },
-          axisLabel: { color: "#a8a29e" },
-          splitLine: { lineStyle: { color: "rgba(249, 115, 22, 0.1)" } },
-        },
-        {
-          type: "value",
-          name: "存栏(亿只)",
-          nameTextStyle: { color: "#a8a29e" },
-          axisLine: { show: false },
-          axisLabel: { color: "#a8a29e" },
-          splitLine: { show: false },
-        },
-      ] : {
-        type: "value",
-        name: "存栏(亿只)",
-        nameTextStyle: { color: "#a8a29e" },
-        axisLine: { show: false },
-        axisLabel: { color: "#a8a29e" },
-        splitLine: { lineStyle: { color: "rgba(249, 115, 22, 0.1)" } },
-      },
+      yAxis:
+        supplement.length > 0
+          ? [
+              {
+                type: "value",
+                name: selectedProvince ? "存栏(亿只)" : "补栏/淘汰(亿只)",
+                nameTextStyle: { color: "#a8a29e" },
+                axisLine: { show: false },
+                axisLabel: { color: "#a8a29e" },
+                splitLine: { lineStyle: { color: "rgba(249, 115, 22, 0.1)" } },
+              },
+              {
+                type: "value",
+                name: "存栏(亿只)",
+                nameTextStyle: { color: "#a8a29e" },
+                axisLine: { show: false },
+                axisLabel: { color: "#a8a29e" },
+                splitLine: { show: false },
+              },
+            ]
+          : {
+              type: "value",
+              name: "存栏(亿只)",
+              nameTextStyle: { color: "#a8a29e" },
+              axisLine: { show: false },
+              axisLabel: { color: "#a8a29e" },
+              splitLine: { lineStyle: { color: "rgba(249, 115, 22, 0.1)" } },
+            },
       series: series,
     };
 
@@ -365,7 +402,7 @@ const App = (function () {
       data,
       selectedProvince,
       currentPeriod,
-      currentWeekIndex < 0 ? undefined : resolveWeekIndex()
+      currentWeekIndex < 0 ? undefined : resolveWeekIndex(),
     );
     const recovery = stockData.recovery;
 
@@ -425,7 +462,16 @@ const App = (function () {
             silent: true,
             symbol: "none",
             lineStyle: { color: "#22c55e", type: "dashed", width: 2 },
-            data: [{ yAxis: 100, label: { formatter: "基线 100%", color: "#22c55e", position: "end" } }],
+            data: [
+              {
+                yAxis: 100,
+                label: {
+                  formatter: "基线 100%",
+                  color: "#22c55e",
+                  position: "end",
+                },
+              },
+            ],
           },
           data: recovery,
         },
@@ -480,7 +526,8 @@ const App = (function () {
             return params === selectedProvince ? "#fbbf24" : "#fdba74";
           },
           fontSize: 11,
-          fontWeight: (params) => (params === selectedProvince ? "bold" : "normal"),
+          fontWeight: (params) =>
+            params === selectedProvince ? "bold" : "normal",
         },
         axisTick: { show: false },
       },
@@ -491,31 +538,32 @@ const App = (function () {
           data: provData.map((d, i) => ({
             value: d.value,
             itemStyle: {
-              color: d.name === selectedProvince
-                ? new echarts.graphic.LinearGradient(0, 0, 1, 0, [
-                    { offset: 0, color: "#fbbf24" },
-                    { offset: 1, color: "#fef3c7" },
-                  ])
-                : new echarts.graphic.LinearGradient(0, 0, 1, 0, [
-                    {
-                      offset: 0,
-                      color:
-                        i < 5
-                          ? "#ef4444"
-                          : i >= provData.length - 5
-                            ? "#22c55e"
-                            : "#f97316",
-                    },
-                    {
-                      offset: 1,
-                      color:
-                        i < 5
-                          ? "#fca5a5"
-                          : i >= provData.length - 5
-                            ? "#86efac"
-                            : "#fdba74",
-                    },
-                  ]),
+              color:
+                d.name === selectedProvince
+                  ? new echarts.graphic.LinearGradient(0, 0, 1, 0, [
+                      { offset: 0, color: "#fbbf24" },
+                      { offset: 1, color: "#fef3c7" },
+                    ])
+                  : new echarts.graphic.LinearGradient(0, 0, 1, 0, [
+                      {
+                        offset: 0,
+                        color:
+                          i < 5
+                            ? "#ef4444"
+                            : i >= provData.length - 5
+                              ? "#22c55e"
+                              : "#f97316",
+                      },
+                      {
+                        offset: 1,
+                        color:
+                          i < 5
+                            ? "#fca5a5"
+                            : i >= provData.length - 5
+                              ? "#86efac"
+                              : "#fdba74",
+                      },
+                    ]),
               borderRadius: [0, 4, 4, 0],
             },
           })),
@@ -541,6 +589,8 @@ const App = (function () {
     });
   }
 
+  let lastGaugeKey = null;
+
   function renderGaugeChart() {
     const provName = selectedProvince || "河北";
     const region = EggData.getGapData(data, provName);
@@ -548,6 +598,11 @@ const App = (function () {
       100,
       Math.max(0, (region.gap / region.supply) * 100 + 50),
     );
+    const currentKey = `${provName}|${region.gap}|${region.supply}`;
+    if (currentKey === lastGaugeKey) {
+      return;
+    }
+    lastGaugeKey = currentKey;
 
     const option = {
       backgroundColor: "transparent",
@@ -610,7 +665,7 @@ const App = (function () {
             color: "#fdba74",
           },
           detail: {
-            valueAnimation: true,
+            valueAnimation: false,
             fontSize: 20,
             fontWeight: "bold",
             offsetCenter: [0, "-5%"],
@@ -624,13 +679,14 @@ const App = (function () {
       ],
     };
 
-    gaugeChart.setOption(option, true);
+    gaugeChart.clear();
+    gaugeChart.setOption(option);
   }
 
   function renderRecoveryChart() {
     const list = EggData.getRecoveryList(
       data,
-      currentWeekIndex < 0 ? undefined : resolveWeekIndex()
+      currentWeekIndex < 0 ? undefined : resolveWeekIndex(),
     );
 
     const option = {
@@ -641,8 +697,7 @@ const App = (function () {
         borderColor: "#8b5cf6",
         textStyle: { color: "#fed7aa" },
         axisPointer: { type: "shadow" },
-        formatter: (params) =>
-          `${params[0].name}：<b>${params[0].value}%</b>`,
+        formatter: (params) => `${params[0].name}：<b>${params[0].value}%</b>`,
       },
       grid: {
         left: "3%",
@@ -664,9 +719,11 @@ const App = (function () {
         data: list.map((d) => d.name),
         axisLine: { lineStyle: { color: "#8b5cf6", opacity: 0.2 } },
         axisLabel: {
-          color: (params) => (params === selectedProvince ? "#a78bfa" : "#fdba74"),
+          color: (params) =>
+            params === selectedProvince ? "#a78bfa" : "#fdba74",
           fontSize: 10,
-          fontWeight: (params) => (params === selectedProvince ? "bold" : "normal"),
+          fontWeight: (params) =>
+            params === selectedProvince ? "bold" : "normal",
         },
         axisTick: { show: false },
       },
@@ -677,35 +734,36 @@ const App = (function () {
           data: list.map((d, i) => ({
             value: d.value,
             itemStyle: {
-              color: d.name === selectedProvince
-                ? new echarts.graphic.LinearGradient(0, 0, 1, 0, [
-                    { offset: 0, color: "#a78bfa" },
-                    { offset: 1, color: "#ddd6fe" },
-                  ])
-                : new echarts.graphic.LinearGradient(0, 0, 1, 0, [
-                    {
-                      offset: 0,
-                      color:
-                        d.value >= 95
-                          ? "#22c55e"
-                          : d.value >= 80
-                            ? "#8b5cf6"
-                            : d.value >= 60
-                              ? "#f59e0b"
-                              : "#ef4444",
-                    },
-                    {
-                      offset: 1,
-                      color:
-                        d.value >= 95
-                          ? "#86efac"
-                          : d.value >= 80
-                            ? "#c4b5fd"
-                            : d.value >= 60
-                              ? "#fcd34d"
-                              : "#fca5a5",
-                    },
-                  ]),
+              color:
+                d.name === selectedProvince
+                  ? new echarts.graphic.LinearGradient(0, 0, 1, 0, [
+                      { offset: 0, color: "#a78bfa" },
+                      { offset: 1, color: "#ddd6fe" },
+                    ])
+                  : new echarts.graphic.LinearGradient(0, 0, 1, 0, [
+                      {
+                        offset: 0,
+                        color:
+                          d.value >= 95
+                            ? "#22c55e"
+                            : d.value >= 80
+                              ? "#8b5cf6"
+                              : d.value >= 60
+                                ? "#f59e0b"
+                                : "#ef4444",
+                      },
+                      {
+                        offset: 1,
+                        color:
+                          d.value >= 95
+                            ? "#86efac"
+                            : d.value >= 80
+                              ? "#c4b5fd"
+                              : d.value >= 60
+                                ? "#fcd34d"
+                                : "#fca5a5",
+                      },
+                    ]),
               borderRadius: [0, 4, 4, 0],
             },
           })),
@@ -747,8 +805,8 @@ const App = (function () {
                 <div class="warning-province">${w.province}</div>
                 <div class="warning-info">
                     <span class="text-sm text-orange-200">${w.currentPrice}元/斤</span>
-                    <span class="warning-badge ${w.weeks >= 4 ? "badge-danger" : "badge-warning"}">
-                        连涨${w.weeks}周
+                    <span class="warning-badge ${w.direction === "up" ? (w.weeks >= 4 ? "badge-danger" : "badge-warning") : "badge-success"}">
+                        ${w.direction === "up" ? "连涨" : "连跌"}${w.weeks}周
                     </span>
                 </div>
             </div>
@@ -770,33 +828,49 @@ const App = (function () {
       data,
       selectedProvince,
       currentPeriod,
-      currentWeekIndex < 0 ? undefined : resolveWeekIndex()
+      currentWeekIndex < 0 ? undefined : resolveWeekIndex(),
     );
     const current = priceData.current;
     const lastYear = priceData.lastYear;
     const latest = current[current.length - 1];
-    const avg = (current.reduce((a, b) => a + b, 0) / current.length).toFixed(2);
+    const avg = (current.reduce((a, b) => a + b, 0) / current.length).toFixed(
+      2,
+    );
     const max = Math.max(...current).toFixed(2);
     const min = Math.min(...current).toFixed(2);
-    const mom = current.length > 1
-      ? (((current[current.length - 1] - current[current.length - 2]) /
-          current[current.length - 2]) *
-        100).toFixed(2)
-      : "0.00";
-    const yoy = lastYear.length > 0
-      ? (((current[current.length - 1] - lastYear[lastYear.length - 1]) /
-          lastYear[lastYear.length - 1]) *
-        100).toFixed(2)
-      : "0.00";
+    const mom =
+      current.length > 1
+        ? (
+            ((current[current.length - 1] - current[current.length - 2]) /
+              current[current.length - 2]) *
+            100
+          ).toFixed(2)
+        : "0.00";
+    const yoy =
+      lastYear.length > 0
+        ? (
+            ((current[current.length - 1] - lastYear[lastYear.length - 1]) /
+              lastYear[lastYear.length - 1]) *
+            100
+          ).toFixed(2)
+        : "0.00";
 
     const stockData = EggData.getStockData(
       data,
       selectedProvince,
       currentPeriod,
-      currentWeekIndex < 0 ? undefined : resolveWeekIndex()
+      currentWeekIndex < 0 ? undefined : resolveWeekIndex(),
     );
     const stockVal = stockData.stock[stockData.stock.length - 1];
-    const recoveryVal = stockData.recovery[stockData.recovery.length - 1];
+    const stockMom =
+      stockData.stock.length > 1
+        ? (
+            ((stockData.stock[stockData.stock.length - 1] -
+              stockData.stock[stockData.stock.length - 2]) /
+              stockData.stock[stockData.stock.length - 2]) *
+            100
+          ).toFixed(2)
+        : "0.00";
 
     const gapData = EggData.getGapData(data, selectedProvince || "河北");
 
@@ -822,9 +896,8 @@ const App = (function () {
         label: "蛋鸡存栏",
         value: `${stockVal}`,
         unit: "亿只",
-        change: recoveryVal ? recoveryVal.toFixed(1) : "0",
-        changeLabel: "恢复率",
-        isPercent: true,
+        change: stockMom,
+        changeLabel: "周环比",
       },
       {
         label: "供需缺口",
@@ -843,8 +916,8 @@ const App = (function () {
                 <div class="stat-value">${s.value}<span class="text-xs text-orange-300 ml-1 font-normal">${s.unit}</span></div>
                 ${
                   s.change !== null
-                    ? `<div class="stat-change ${s.isGap ? (gapData.gap > 0 ? "stat-up" : "stat-down") : (s.isPercent ? (parseFloat(s.change) >= 100 ? "stat-down" : "stat-up") : (parseFloat(s.change) >= 0 ? "stat-up" : "stat-down"))}">
-                    ${s.isGap ? s.change : (s.isPercent ? "恢复 " + s.change + "%" : (s.changeLabel + " " + (parseFloat(s.change) >= 0 ? "↑" : "↓") + " " + Math.abs(s.change) + "%"))}
+                    ? `<div class="stat-change ${s.isGap ? (gapData.gap > 0 ? "stat-up" : "stat-down") : s.isPercent ? (parseFloat(s.change) >= 100 ? "stat-down" : "stat-up") : parseFloat(s.change) >= 0 ? "stat-up" : "stat-down"}">
+                    ${s.isGap ? s.change : s.isPercent ? "恢复 " + s.change + "%" : s.changeLabel + " " + (parseFloat(s.change) >= 0 ? "↑" : "↓") + " " + Math.abs(s.change) + "%"}
                 </div>`
                     : ""
                 }
@@ -856,9 +929,27 @@ const App = (function () {
 
   function startAutoSwitch() {
     const views = [
-      { id: 0, key: "price", title: "鸡蛋平均价周度走势", el: "center-chart", chart: () => centerChart },
-      { id: 1, key: "stock", title: "蛋鸡存栏量与补栏淘汰对比", el: "center-chart-2", chart: () => centerChart2 },
-      { id: 2, key: "recovery", title: "存栏恢复进度走势", el: "center-chart-3", chart: () => centerChart3 },
+      {
+        id: 0,
+        key: "price",
+        title: "鸡蛋平均价周度走势",
+        el: "center-chart",
+        chart: () => centerChart,
+      },
+      {
+        id: 1,
+        key: "stock",
+        title: "蛋鸡存栏量与补栏淘汰对比",
+        el: "center-chart-2",
+        chart: () => centerChart2,
+      },
+      {
+        id: 2,
+        key: "recovery",
+        title: "存栏恢复进度走势",
+        el: "center-chart-3",
+        chart: () => centerChart3,
+      },
     ];
 
     function switchView() {
@@ -911,7 +1002,8 @@ const App = (function () {
     isPlaying = true;
     document.getElementById("play-icon").textContent = "⏸";
     const speed = parseInt(document.getElementById("play-speed").value);
-    const maxIdx = (currentPeriod === "month" ? data.labels4 : data.labels13).length - 1;
+    const maxIdx =
+      (currentPeriod === "month" ? data.labels4 : data.labels13).length - 1;
 
     function step() {
       if (!isPlaying) return;
@@ -949,7 +1041,8 @@ const App = (function () {
       document.getElementById("btn-quarter").classList.remove("active");
       const max = data.labels4.length - 1;
       document.getElementById("timeline-slider").max = max;
-      if (currentWeekIndex > max || currentWeekIndex < 0) currentWeekIndex = max;
+      if (currentWeekIndex > max || currentWeekIndex < 0)
+        currentWeekIndex = max;
       initTimelineTicks();
       renderAll();
     });
@@ -960,12 +1053,15 @@ const App = (function () {
       document.getElementById("btn-month").classList.remove("active");
       const max = data.labels13.length - 1;
       document.getElementById("timeline-slider").max = max;
-      if (currentWeekIndex > max || currentWeekIndex < 0) currentWeekIndex = max;
+      if (currentWeekIndex > max || currentWeekIndex < 0)
+        currentWeekIndex = max;
       initTimelineTicks();
       renderAll();
     });
 
-    document.getElementById("btn-reset-province").addEventListener("click", resetProvince);
+    document
+      .getElementById("btn-reset-province")
+      .addEventListener("click", resetProvince);
 
     document.getElementById("close-modal").addEventListener("click", () => {
       document.getElementById("province-modal").classList.remove("show");
@@ -977,20 +1073,26 @@ const App = (function () {
       }
     });
 
-    document.getElementById("timeline-slider").addEventListener("input", function (e) {
-      stopAutoPlay();
-      currentWeekIndex = parseInt(e.target.value);
-      renderAll();
-    });
+    document
+      .getElementById("timeline-slider")
+      .addEventListener("input", function (e) {
+        stopAutoPlay();
+        currentWeekIndex = parseInt(e.target.value);
+        renderAll();
+      });
 
     document.getElementById("btn-play").addEventListener("click", togglePlay);
-    document.getElementById("btn-reset-timeline").addEventListener("click", resetTimeline);
-    document.getElementById("play-speed").addEventListener("change", function () {
-      if (isPlaying) {
-        stopAutoPlay();
-        startAutoPlay();
-      }
-    });
+    document
+      .getElementById("btn-reset-timeline")
+      .addEventListener("click", resetTimeline);
+    document
+      .getElementById("play-speed")
+      .addEventListener("change", function () {
+        if (isPlaying) {
+          stopAutoPlay();
+          startAutoPlay();
+        }
+      });
   }
 
   function showProvinceModal(province) {
@@ -1103,12 +1205,17 @@ const App = (function () {
     setTimeout(() => modalChart.resize(), 100);
 
     const latest = current[current.length - 1];
-    const avg = (current.reduce((a, b) => a + b, 0) / current.length).toFixed(2);
-    const mom = current.length > 1
-      ? (((current[current.length - 1] - current[current.length - 2]) /
-          current[current.length - 2]) *
-        100).toFixed(2)
-      : "0.00";
+    const avg = (current.reduce((a, b) => a + b, 0) / current.length).toFixed(
+      2,
+    );
+    const mom =
+      current.length > 1
+        ? (
+            ((current[current.length - 1] - current[current.length - 2]) /
+              current[current.length - 2]) *
+            100
+          ).toFixed(2)
+        : "0.00";
     const rec = stockData.recovery[stockData.recovery.length - 1];
 
     document.getElementById("modal-stats").innerHTML = `
