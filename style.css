@@ -13,6 +13,57 @@ body {
     "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
 }
 
+#app {
+  height: 100vh !important;
+  min-height: 100vh !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+main.flex-1 {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+main > .grid.flex-1 {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+}
+
+main > .grid.flex-1 > .col-span-3,
+main > .grid.flex-1 > .col-span-6 {
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+.panel.flex-1 {
+  min-height: 0 !important;
+}
+
+#center-chart,
+#center-chart-2,
+#center-chart-3,
+#bar-chart,
+#gauge-chart,
+#recovery-chart {
+  min-height: 100px;
+}
+
+header > div > div > h1,
+header > div > div > p {
+  line-height: 1.4 !important;
+  height: auto !important;
+  display: block !important;
+}
+
+header > div > div {
+  height: auto !important;
+  display: block !important;
+}
+
 .header-gradient {
   background: linear-gradient(
     135deg,

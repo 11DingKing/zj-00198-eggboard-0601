@@ -204,12 +204,32 @@ const EggData = (function () {
     };
   }
 
+  function isDataValid(data) {
+    if (!data || !data.generatedAt || !data.national) return false;
+    const n = data.national;
+    return (
+      n.current13 &&
+      n.lastYear13 &&
+      n.current4 &&
+      n.lastYear4 &&
+      n.stock13 &&
+      n.stock4 &&
+      n.recovery13 &&
+      n.recovery4 &&
+      n.supplement13 &&
+      n.supplement4 &&
+      n.eliminate13 &&
+      n.eliminate4 &&
+      n.baselineStock !== undefined
+    );
+  }
+
   function loadData() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const data = JSON.parse(raw);
-        if (data && data.generatedAt) {
+        if (isDataValid(data)) {
           return data;
         }
       }
